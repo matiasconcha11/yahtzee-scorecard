@@ -1,1 +1,14 @@
-{"name":"yahtzee-club","main":"dist/server/index.js","compatibility_date":"2025-11-17","d1_databases":[{"binding":"DB","database_name":"yahtzee-club-local","database_id":"local","migrations_dir":"drizzle"}],"vars":{"LOCAL_DEV":"true"}}
+{
+  "name": "yahtzee-club",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2025-11-17",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "yahtzee-club-local",
+      "database_id": "local",
+      "migrations_dir": "drizzle",
+    },
+  ],
+  "vars": { "LOCAL_DEV": "true" },
+}

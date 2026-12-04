@@ -1,46 +1,258 @@
-import {test,expect} from '@playwright/test';
-test('phone: real-dice match, undo, finish, stats, persistence and export',async({page})=>{
-  await page.setViewportSize({width:390,height:844});
-  const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('/');await expect(page.getByRole('heading',{name:'How are we playing?'})).toBeVisible();
-  await page.getByRole('button',{name:'Set the table'}).click();await page.locator('#player-count').selectOption('1');await page.locator('[name="player-0"]').fill('Matías');await page.getByRole('button',{name:'Start playing',exact:true}).click();
-  await page.locator('[data-action="score"][data-key="sixes"]').click();await page.getByRole('button',{name:'3 18 pts'}).click();await expect(page.locator('.score-table .total')).toContainText('18');
-  await page.getByRole('button',{name:'Undo score'}).click();await expect(page.locator('.score-table .total')).toContainText('0');
-  const categories=['ones','twos','threes','fours','fives','sixes','three','four','full','small','large','yahtzee','chance'];
-  for(const [i,key]of categories.entries()){
+import { test, expect } from "@playwright/test";
+test("phone: real-dice match, undo, finish, stats, persistence and export", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "How are we playing?" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Set the table" }).click();
+  await page.locator("#player-count").selectOption("1");
+  await page.locator('[name="player-0"]').fill("Matías");
+  await page
+    .getByRole("button", { name: "Start playing", exact: true })
+    .click();
+  await page.locator('[data-action="score"][data-key="sixes"]').click();
+  await page.getByRole("button", { name: "3 18 pts" }).click();
+  await expect(page.locator(".score-table .total")).toContainText("18");
+  await page.getByRole("button", { name: "Undo score" }).click();
+  await expect(page.locator(".score-table .total")).toContainText("0");
+  const categories = [
+    "ones",
+    "twos",
+    "threes",
+    "fours",
+    "fives",
+    "sixes",
+    "three",
+    "four",
+    "full",
+    "small",
+    "large",
+    "yahtzee",
+    "chance",
+  ];
+  for (const [i, key] of categories.entries()) {
     await page.locator(`[data-action="score"][data-key="${key}"]`).click();
-    if(i<6)await page.getByRole('button',{name:`3 ${3*(i+1)} pts`}).click();
-    else if(['three','four','chance'].includes(key)){await page.locator('[name="value"]').fill('20');await page.getByRole('button',{name:'Save score'}).click();}
-    else await page.getByRole('button',{name:key==='full'?'+25':key==='small'?'+30':key==='large'?'+40':'+50',exact:true}).click();
+    if (i < 6)
+      await page.getByRole("button", { name: `3 ${3 * (i + 1)} pts` }).click();
+    else if (["three", "four", "chance"].includes(key)) {
+      await page.locator('[name="value"]').fill("20");
+      await page.getByRole("button", { name: "Save score" }).click();
+    } else
+      await page
+        .getByRole("button", {
+          name:
+            key === "full"
+              ? "+25"
+              : key === "small"
+                ? "+30"
+                : key === "large"
+                  ? "+40"
+                  : "+50",
+          exact: true,
+        })
+        .click();
   }
-  await expect(page.locator('.winner')).toContainText('303 points');
-  await page.reload();await expect(page.locator('.winner')).toBeVisible();
-  await page.getByRole('button',{name:'History',exact:true}).click();await expect(page.locator('.match')).toHaveCount(1);
-  const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export CSV'}).click();expect((await download).suggestedFilename()).toMatch(/\.csv$/);
-  await page.getByRole('button',{name:'Your stats',exact:true}).click();await expect(page.locator('.stat').nth(1)).toContainText('303');
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);
+  await expect(page.locator(".winner")).toContainText("303 points");
+  await page
+    .getByRole("button", { name: "Export result", exact: true })
+    .click();
+  const imageDownload = page.waitForEvent("download");
+  await page
+    .locator('[data-action="export-choice"][data-format="png"]')
+    .click();
+  const image = await imageDownload;
+  expect(image.suggestedFilename()).toMatch(/\.png$/);
+  await image.saveAs("/tmp/yahtzee-result-test.png");
+  await page.getByRole("button", { name: "Close dialog" }).click();
+  await page.reload();
+  await expect(page.locator(".winner")).toBeVisible();
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await expect(page.locator(".match")).toHaveCount(1);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.csv$/);
+  await page.getByRole("button", { name: "Your stats", exact: true }).click();
+  await expect(page.locator(".stat").nth(1)).toContainText("303");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  expect(errors).toEqual([]);
 });
-test('virtual dice: roll, keep, reroll, score and resume',async({page})=>{
-  await page.goto('/');await page.getByRole('button',{name:'Let’s roll',exact:true}).click();await page.locator('#player-count').selectOption('2');await page.getByRole('button',{name:'Start playing',exact:true}).click();
-  await page.getByRole('button',{name:'Roll the dice',exact:true}).click();await page.locator('[data-action="hold"]').first().click();await expect(page.locator('[data-action="hold"]').first()).toHaveAttribute('aria-pressed','true');
-  const before=await page.locator('[data-action="hold"]').first().getAttribute('aria-label');await page.getByRole('button',{name:'Roll again · 2 left'}).click();expect(await page.locator('[data-action="hold"]').first().getAttribute('aria-label')).toBe(before);
-  await page.locator('[data-action="score"][data-key="chance"]').first().click();await expect(page.getByRole('heading',{name:'Player 2’s turn'})).toBeVisible();
-  await page.reload();await expect(page.getByRole('heading',{name:'Player 2’s turn'})).toBeVisible();
+test("stats show category insights, milestones, rivals and dice-mode filters", async ({
+  page,
+}) => {
+  await page.goto("/?fixture=typical#stats");
+  await expect(page.locator(".category-row")).toHaveCount(13);
+  await expect(page.locator(".milestone.earned")).toHaveCount(2);
+  await page.locator(".rival-button").first().click();
+  await expect(
+    page.getByRole("heading", { name: "Player 1 & Player 2", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Close dialog" }).click();
+  await page.locator("#stats-mode").selectOption("virtual");
+  await expect(
+    page.locator(".stats-grid").first().locator(".stat").first(),
+  ).toContainText("4");
 });
-test('two signed-in browsers join a room and see the same game',async({browser})=>{
-  const a=await browser.newContext({extraHTTPHeaders:{'x-local-user':'browser-a-'+crypto.randomUUID()}}),b=await browser.newContext({extraHTTPHeaders:{'x-local-user':'browser-b-'+crypto.randomUUID()}});
-  try{
-    const p=await a.newPage(),q=await b.newPage();
-    for(const [page,name]of [[p,'Matías'],[q,'Player 2']]){await page.goto('/');await expect(page.locator('#profile-form')).toBeVisible();await page.locator('[name="name"]').fill(name);await page.getByRole('button',{name:'Save profile',exact:true}).click();}
-    await p.getByRole('button',{name:'Create a room',exact:true}).click();await p.getByRole('button',{name:'Create room',exact:true}).click();await expect(p.locator('.lobby-code')).toBeVisible();const code=await p.locator('.lobby-code').innerText();
-    await q.locator('#room-code').fill(code);await q.getByRole('button',{name:'Join room',exact:true}).click();await expect(q.locator('.lobby-code')).toHaveText(code);await expect(p.getByRole('button',{name:'Start the game'})).toBeEnabled({timeout:10000});await p.getByRole('button',{name:'Start the game'}).click();
-    await expect(q.getByRole('heading',{name:'Matías’s turn'})).toBeVisible({timeout:10000});await expect(q.getByRole('button',{name:'Roll the dice',exact:true})).toBeDisabled();
-    await p.getByRole('button',{name:'Roll the dice',exact:true}).click();await p.locator('[data-action="score"][data-key="chance"]').first().click();await expect(q.getByRole('heading',{name:'Player 2’s turn'})).toBeVisible({timeout:10000});await expect(q.getByRole('button',{name:'Roll the dice',exact:true})).toBeEnabled();
-    await q.reload();await expect(q.getByRole('heading',{name:'Player 2’s turn'})).toBeVisible();
-  }finally{await a.close();await b.close();}
+test("virtual dice: roll, keep, reroll, score and resume", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Let’s roll", exact: true }).click();
+  await page.locator("#player-count").selectOption("2");
+  await page
+    .getByRole("button", { name: "Start playing", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Roll the dice", exact: true })
+    .click();
+  await page.locator('[data-action="hold"]').first().click();
+  await expect(page.locator('[data-action="hold"]').first()).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const before = await page
+    .locator('[data-action="hold"]')
+    .first()
+    .getAttribute("aria-label");
+  await page.getByRole("button", { name: "Roll again · 2 left" }).click();
+  expect(
+    await page
+      .locator('[data-action="hold"]')
+      .first()
+      .getAttribute("aria-label"),
+  ).toBe(before);
+  await page
+    .locator('[data-action="score"][data-key="chance"]')
+    .first()
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Player 2’s turn" }),
+  ).toBeVisible();
+  const ids = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("yahtzee-club-v1")).game.players.map(
+      (p) => p.id,
+    ),
+  );
+  await page
+    .getByRole("button", { name: "The clubhouse", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Let’s roll", exact: true }).click();
+  await page.locator('[name="player-0"]').fill("Player 2");
+  await page.locator('[name="player-1"]').fill("You");
+  await page
+    .getByRole("button", { name: "Start playing", exact: true })
+    .click();
+  expect(
+    await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("yahtzee-club-v1")).game.players.map(
+        (p) => p.id,
+      ),
+    ),
+  ).toEqual([ids[1], ids[0]]);
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Player 2’s turn" }),
+  ).toBeVisible();
 });
-test('fixtures stay inside phone width; peak table scrolls within its container',async({page})=>{
-  await page.setViewportSize({width:390,height:844});for(const fixture of ['empty','typical','peak','edge-cases'])for(const route of ['home','stats','history','play']){
-    await page.goto(`/?fixture=${fixture}#${route}`);await expect(page.locator('.fixture-banner')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${fixture}/${route}`).toBe(true);
+test("two signed-in browsers join a room and see the same game", async ({
+  browser,
+}) => {
+  const a = await browser.newContext({
+      extraHTTPHeaders: { "x-local-user": "browser-a-" + crypto.randomUUID() },
+    }),
+    b = await browser.newContext({
+      extraHTTPHeaders: { "x-local-user": "browser-b-" + crypto.randomUUID() },
+    });
+  try {
+    const p = await a.newPage(),
+      q = await b.newPage();
+    for (const [page, name] of [
+      [p, "Matías"],
+      [q, "Player 2"],
+    ]) {
+      await page.goto("/");
+      await expect(page.locator("#profile-form")).toBeVisible();
+      await page.locator('[name="name"]').fill(name);
+      await page
+        .getByRole("button", { name: "Save profile", exact: true })
+        .click();
+    }
+    await p.getByRole("button", { name: "Create a room", exact: true }).click();
+    await p.getByRole("button", { name: "Create room", exact: true }).click();
+    await expect(p.locator(".lobby-code")).toBeVisible();
+    const code = await p.locator(".lobby-code").innerText();
+    await q.locator("#room-code").fill(code);
+    await q.getByRole("button", { name: "Join room", exact: true }).click();
+    await expect(q.locator(".lobby-code")).toHaveText(code);
+    await p.bringToFront();
+    await expect(p.getByRole("button", { name: "Start the game" })).toBeEnabled(
+      { timeout: 10000 },
+    );
+    await p.getByRole("button", { name: "Remove Player 2 from room" }).click();
+    await p.getByRole("button", { name: "Remove player", exact: true }).click();
+    await q.bringToFront();
+    await expect(
+      q.getByRole("heading", { name: "How are we playing?" }),
+    ).toBeVisible({ timeout: 10000 });
+    await q.locator("#room-code").fill(code);
+    await q.getByRole("button", { name: "Join room", exact: true }).click();
+    await expect(q.locator(".lobby-code")).toHaveText(code);
+    await p.bringToFront();
+    await expect(p.getByRole("button", { name: "Start the game" })).toBeEnabled(
+      { timeout: 10000 },
+    );
+    await p.getByRole("button", { name: "Start the game" }).click();
+    await q.bringToFront();
+    await expect(q.getByRole("heading", { name: "Matías’s turn" })).toBeVisible(
+      { timeout: 10000 },
+    );
+    await expect(
+      q.getByRole("button", { name: "Roll the dice", exact: true }),
+    ).toBeDisabled();
+    await p.bringToFront();
+    await p.getByRole("button", { name: "Roll the dice", exact: true }).click();
+    await p.locator('[data-action="score"][data-key="chance"]').first().click();
+    await q.bringToFront();
+    await expect(
+      q.getByRole("heading", { name: "Player 2’s turn" }),
+    ).toBeVisible({ timeout: 10000 });
+    await expect(
+      q.getByRole("button", { name: "Roll the dice", exact: true }),
+    ).toBeEnabled();
+    await q.reload();
+    await expect(
+      q.getByRole("heading", { name: "Player 2’s turn" }),
+    ).toBeVisible();
+  } finally {
+    await a.close();
+    await b.close();
   }
+});
+test("fixtures stay inside phone width; peak table scrolls within its container", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const fixture of ["empty", "typical", "peak", "edge-cases"])
+    for (const route of ["home", "stats", "history", "play"]) {
+      await page.goto(`/?fixture=${fixture}#${route}`);
+      await expect(page.locator(".fixture-banner")).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        `${fixture}/${route}`,
+      ).toBe(true);
+      if (fixture === "peak" && route === "play") {
+        const active = await page
+          .locator(".score-table thead .active")
+          .boundingBox();
+        expect(active.x + active.width).toBeLessThanOrEqual(390);
+      }
+    }
 });

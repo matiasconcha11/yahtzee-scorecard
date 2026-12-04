@@ -1,1 +1,17 @@
-{"name":"yahtzee-club","version":"1.0.0","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","dev":"npm run build && wrangler dev --ip 127.0.0.1","test":"node --test test/*.test.js","db:local":"wrangler d1 migrations apply DB --local"},"devDependencies":{"@playwright/test":"^1.56.0","esbuild":"^0.25.0","wrangler":"4.171.0"}}
+{
+  "name": "yahtzee-club",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && wrangler dev --ip 127.0.0.1",
+    "test": "node --test test/*.test.js",
+    "db:local": "wrangler d1 migrations apply DB --local"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.0",
+    "esbuild": "^0.25.0",
+    "wrangler": "4.171.0"
+  }
+}

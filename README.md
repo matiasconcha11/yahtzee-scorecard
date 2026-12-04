@@ -1,15 +1,17 @@
 # Yahtzee Club
 
+[Play online](https://yahtzee-club-matias.unhurriedgiant.chatgpt.site).
+
 A home for game night: real dice at the table, virtual dice on a shared screen, or an online room with friends. One to eight players locally; two to eight in online rooms. The original single-file scorecard is preserved at `/classic` and in `index.html`.
 
 ## Playing
 
 - **Real dice:** use your own dice, enter scores, and track turns and bonuses. Undo is available during local games.
 - **Virtual dice:** roll up to three times, hold individual dice, and choose a category from calculated score suggestions. Upper bonuses, extra Yahtzees, and joker placement are automatic.
-- **Online rooms:** choose real or virtual dice, share an eight-character code or invite link, and start when everyone has joined. Each player controls their own turn. Rolls happen on the server; version checks prevent simultaneous moves from overwriting each other. Scores are final in online rooms. The host can start a rematch after a finished game.
+- **Online rooms:** choose real or virtual dice, share an eight-character code or invite link, and start when everyone has joined. Each player controls their own turn. Rolls happen on the server; version checks prevent simultaneous moves from overwriting each other. Scores are final in online rooms. The host can remove lobby players, close an unstarted room, and start a rematch after a finished game. Guests can leave before a game starts.
 - **Profiles:** pick a player name and color. Local profiles work without an account. Sign in with ChatGPT to use rooms and save finished games across devices.
-- **History:** open complete scorecards, filter by dice mode or online play, and export results as CSV or JSON. CSV exports contain one row per player per match, all 13 scores, both bonuses, totals, and outcomes.
-- **Stats:** games played, personal best, average, outright wins, draws, recent scores, and head-to-head wins/losses/draws and average margins against each rival. Local profiles can be selected separately.
+- **History:** open complete scorecards, filter by dice mode or online play, and export results as CSV, JSON, or a PNG result card. CSV exports contain one row per player per match, all 13 scores, both bonuses, totals, and outcomes.
+- **Stats:** games played, personal best, average, outright wins, draws, recent scores, and head-to-head wins/losses/draws and average margins against each rival, category averages, dice-mode filters, and earned milestones. Local profiles can be selected separately.
 
 Local games save after every move. Games played with a signed-in profile queue a cloud upload when completed; failed uploads remain on the device and can be retried from History. Room results are saved for every participant. Cloud history currently returns the latest 1,000 matches; device history is limited by browser storage.
 
@@ -46,7 +48,7 @@ Named browser fixtures are available only on localhost: `?fixture=empty`, `typic
 - `src/client.js`: browser interface, local profiles and persistence, exports, room polling, cloud sync.
 - `src/worker.js`: authenticated profiles, private history, room membership, permissions, and optimistic concurrency with D1.
 - `src/legacy.js`: conversion of the original scorecard state.
-- `public/`: responsive interface, stylesheet, icon, and classic scorecard.
+- `public/`: responsive interface, stylesheet, and icon. The original `index.html` supplies the classic view.
 - `drizzle/`: immutable SQL migrations and journal packaged by Sites.
 - `scripts/build.mjs`: bundles the browser and Worker into `dist/server/index.js`.
 - `.openai/hosting.json`: hosted Site identity and D1 binding. No production secrets are needed in source.
