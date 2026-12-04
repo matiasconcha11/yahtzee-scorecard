@@ -1,41 +1,61 @@
-# Yahtzee scorecard
+# Yahtzee Club
 
-A single-file scorecard for playing Yahtzee with **real dice**. Roll the dice at the table, then tap the box you want to score. The app does the math, tracks whose turn it is, and keeps the running totals.
+A home for game night: real dice at the table, virtual dice on a shared screen, or an online room with friends. One to eight players locally; two to eight in online rooms. The original single-file scorecard is preserved at `/classic` and in `index.html`.
 
-No build step, no dependencies, no accounts. Open `index.html` and play.
+## Playing
 
-## Features
+- **Real dice:** use your own dice, enter scores, and track turns and bonuses. Undo is available during local games.
+- **Virtual dice:** roll up to three times, hold individual dice, and choose a category from calculated score suggestions. Upper bonuses, extra Yahtzees, and joker placement are automatic.
+- **Online rooms:** choose real or virtual dice, share an eight-character code or invite link, and start when everyone has joined. Each player controls their own turn. Rolls happen on the server; version checks prevent simultaneous moves from overwriting each other. Scores are final in online rooms. The host can start a rematch after a finished game.
+- **Profiles:** pick a player name and color. Local profiles work without an account. Sign in with ChatGPT to use rooms and save finished games across devices.
+- **History:** open complete scorecards, filter by dice mode or online play, and export results as CSV or JSON. CSV exports contain one row per player per match, all 13 scores, both bonuses, totals, and outcomes.
+- **Stats:** games played, personal best, average, outright wins, draws, recent scores, and head-to-head wins/losses/draws and average margins against each rival. Local profiles can be selected separately.
 
-- 1 to 8 players, editable names, each with their own color
-- Turn tracking: the active player is highlighted and play moves on after each score
-- Clear highlighting of which boxes are still open, especially for whoever's turn it is
-- Upper section helper: pick how many dice showed the number and it works out the points
-- One-tap fixed scores (Full house 25, Small straight 30, Large straight 40, Yahtzee 50) or scratch the box
-- On-screen number pad for 3 of a kind, 4 of a kind and Chance (0 to 30)
-- Automatic 35-point upper bonus at 63+, with a progress meter
-- Yahtzee bonus counter (+100 each)
-- Undo for any input, as many steps back as you need (button in the header, or Ctrl/Cmd+Z)
-- Winner banner with tie handling
-- Vertical layout for phones, horizontal scoreboard layout for wide screens (switches at 1040px)
-- Light and dark theme (follows system, with a manual toggle)
-- Game state is saved in the browser (`localStorage`), so a refresh won't lose your game
+Local games save after every move. Games played with a signed-in profile queue a cloud upload when completed; failed uploads remain on the device and can be retried from History. Room results are saved for every participant. Cloud history currently returns the latest 1,000 matches; device history is limited by browser storage.
 
-## Run it
+Existing `yahtzee-v2` scorecards on the same origin migrate into the new experience when there is no newer game or history. Browser storage cannot migrate automatically between domains, machines, or an opened local file. The original scorecard remains available for those situations.
 
-Just open `index.html` in any modern browser (double-click it, or drag it into a browser window). Nothing to install.
+## Development
 
-The page loads the "Fredoka" font from Google Fonts. If you're offline it falls back to the system font; everything else works with no internet connection.
+Requires Node.js 22 or newer.
 
-## Host it online (optional)
+```sh
+npm ci
+npm run db:local
+loop-kit ports run yahtzee web -- npm run dev -- --port '{port}'
+```
 
-Push this folder to a GitHub repo, then in the repo go to **Settings → Pages**, choose "Deploy from a branch", pick `main` and `/ (root)`, and save. It'll be live at `https://<your-username>.github.io/<repo-name>/`.
+On this machine, `yahtzee/web` is registered with the shared ports registry. The server binds only to `127.0.0.1`; the loop-kit helper publishes the registered HTTPS preview on the tailnet. On other machines, pass a deliberately configured development port to `npm run dev -- --port <port>`.
 
-Any static host works too (Netlify, Vercel, Cloudflare Pages, itch.io, a plain S3 bucket) — it's one HTML file.
+```sh
+npm run build
+npm test
+npx playwright install chromium
+npx playwright test
+```
 
-## Files
+Browser tests expect the registered local URL by default; set `YAHTZEE_TEST_URL` to use another preview. Set `YAHTZEE_CHROMIUM_PATH` to reuse an installed Chromium executable.
 
-- `index.html` — the whole app: HTML, CSS and JavaScript in one file
-- `LICENSE` — MIT
+For local authenticated QA, `wrangler.jsonc` enables `LOCAL_DEV`; requests to localhost can provide `x-local-user` to simulate distinct signed-in players. This works only on localhost with that explicit flag. The production manifest does not enable it. Production identities come from Sites authentication headers.
+
+Named browser fixtures are available only on localhost: `?fixture=empty`, `typical`, `peak`, or `edge-cases`. They use the original app's Player 1–8 roster and simulated scores from the game rules. Fixture changes are never persisted.
+
+## Architecture and deployment
+
+- `src/engine.js`: shared rules, turn transitions, scoring, summaries, and rivalry calculations.
+- `src/client.js`: browser interface, local profiles and persistence, exports, room polling, cloud sync.
+- `src/worker.js`: authenticated profiles, private history, room membership, permissions, and optimistic concurrency with D1.
+- `src/legacy.js`: conversion of the original scorecard state.
+- `public/`: responsive interface, stylesheet, icon, and classic scorecard.
+- `drizzle/`: immutable SQL migrations and journal packaged by Sites.
+- `scripts/build.mjs`: bundles the browser and Worker into `dist/server/index.js`.
+- `.openai/hosting.json`: hosted Site identity and D1 binding. No production secrets are needed in source.
+
+Deploy through the Sites skill workflow: build and test, push the exact source commit to the registered Site repository, package its Worker and migrations, save a version, and deploy. The GitHub repository remains the source project and is mirrored to the Site source repository for releases. Local Wrangler storage is separate from the hosted D1 database.
+
+Room updates use two-second polling while the page is visible. Reopening an invite link restores a member's seat. Real-dice games rely on players entering honest scores and applying physical joker placement; local records are marked separately from room results. There is no public ranked leaderboard.
+
+The manifest supports adding the app to a home screen. It does not cache the app for offline launches. Once loaded, local gameplay needs no server; cloud sync and rooms need connectivity. The standalone original `index.html` remains usable offline.
 
 ## License
 

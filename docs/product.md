@@ -1,0 +1,35 @@
+# Yahtzee Club
+
+## Product direction
+
+Make the table the center of the experience. Preserve physical-dice play, make virtual play immediate, and let a familiar group play across devices. Player identity connects finished games into a personal story and recurring rivalries.
+
+The first release supports the full 13-round game in all three settings, up to eight players, persistent profiles, private history, rematches, scoring details, and portable results. Server-generated virtual rolls and revision-checked turns make remote play consistent. Local game results remain explicitly local-source records.
+
+## Decisions
+
+- Keep the original scorecard as the classic view and offer same-origin migration of its saved state.
+- Offer local play without sign-in. Use the hosting platform's ChatGPT sign-in for persistent identities and rooms rather than creating a separate credential database.
+- Support physical and virtual dice within online rooms. The dice mode belongs to a table; all players use that mode for the match.
+- Use explicit host-controlled starts and rematches. Invite codes grant discovery; a joined authenticated identity owns its seat.
+- Record shared ties, compare rivals by stable player IDs, and keep solo practice out of multiplayer win counts.
+- Use CSV for analysis and JSON for complete portable scorecards. Escape spreadsheet formula prefixes in player names.
+- Poll visible rooms every two seconds. Compare-and-swap updates prevent duplicate rolls, stale turns, and lost writes.
+
+## Next creative possibilities
+
+These are candidate extensions, not shipped features:
+
+- Seasons for a regular friend group, with best-of series and a shared trophy cabinet.
+- Category-level performance, upper-bonus frequency, comeback stories, and personal milestones.
+- A daily seeded solo challenge with identical randomness and an explicitly separate score record.
+- Optional sound, haptics, and a celebratory result card designed for sharing.
+- Saved groups and lobby controls for absent-player replacement before a match starts.
+- Spectator seats and reconnect presence indicators.
+- A match archive importer with explicit duplicate detection and local-record provenance.
+
+## Verification boundary
+
+The automated suite covers game rules, joker cases, score validation, undo, legacy migration, real D1-backed room authorization and concurrent writes, history visibility, complete matches, rematches, exports, reload persistence, two-browser rooms, and phone layout scenarios.
+
+Local browser identities are test substitutes. Production ChatGPT sign-in requires a real visitor to complete the platform-owned sign-in flow; local tests do not verify that external identity-provider round trip.
