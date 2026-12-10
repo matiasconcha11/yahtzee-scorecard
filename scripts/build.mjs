@@ -9,6 +9,7 @@ const client = await build({
   minify: true,
 });
 const assets = {
+  "/classic.css": [await readFile("public/classic.css", "utf8"), "text/css"],
   "/": [await readFile("public/index.html", "utf8"), "text/html"],
   "/app.js": [client.outputFiles[0].text, "text/javascript"],
   "/style.css": [await readFile("public/style.css", "utf8"), "text/css"],
@@ -16,12 +17,12 @@ const assets = {
   "/icon.svg": [await readFile("public/icon.svg", "utf8"), "image/svg+xml"],
   "/manifest.webmanifest": [
     JSON.stringify({
-      name: "Yahtzee Club",
+      name: "Yahtzee",
       short_name: "Yahtzee",
       start_url: "/",
       display: "standalone",
-      background_color: "#101917",
-      theme_color: "#101917",
+      background_color: "#e9edf5",
+      theme_color: "#e9edf5",
       icons: [
         {
           src: "/icon.svg",

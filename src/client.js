@@ -16,6 +16,9 @@ import {
 import { fixtureData } from "./fixtures.js";
 import { migrateLegacy } from "./legacy.js";
 import { restoreLocalPlayers } from "./roster.js";
+import { scorecard, PLAYER_COLORS, dieIcon } from "./scoreboard.js";
+const boardMedia = matchMedia("(min-width:1040px)");
+boardMedia.addEventListener("change", () => render());
 const $ = (s) => document.querySelector(s),
   esc = (v) =>
     String(v ?? "").replace(
@@ -30,6 +33,7 @@ const $ = (s) => document.querySelector(s),
         })[c],
     );
 const uid = () => crypto.randomUUID();
+document.documentElement.dataset.theme = read("yahtzee-theme", "light");
 let storageWarning = false;
 function read(key, fallback) {
   try {
@@ -151,8 +155,9 @@ const pipSlots = {
   6: [0, 2, 3, 5, 6, 8],
 };
 function die(n, attrs = "") {
-  return `<button ${attrs.includes("class=") ? "" : 'class="die"'} ${attrs}>${Array.from({ length: 9 }, (_, i) => `<i ${pipSlots[n].includes(i) ? 'class="pip"' : ""}></i>`).join("")}</button>`;
+  return `<button ${attrs.includes("class=") ? "" : 'class="die"'} ${attrs}>${dieIcon(n)}</button>`;
 }
+
 function closeDialog() {
   const d = $("#dialog");
   d.close();
@@ -200,15 +205,13 @@ function matchRows(list) {
 }
 function home() {
   const list = games().slice(0, 3);
-  return `
-  <section class="hero"><div><div class="eyebrow">A little luck. A lot of good company.</div><h1>Your people.<br>Your dice.<br><em>Your kind of night.</em></h1><p>From the kitchen table to across the world.<br>There’s always room for one more round.</p></div><div class="hero-art" aria-hidden="true">${die(5, 'tabindex="-1" disabled')}${die(3, 'tabindex="-1" disabled')}${die(6, 'tabindex="-1" disabled')}<span class="art-note">Let the good times roll.</span></div></section>
-  ${data.game?.status === "playing" ? `<div class="box flex between wrap"><div><strong>Your table is right where you left it.</strong><small style="display:block">${esc(data.game.players.map((p) => p.name).join(" · "))} · ${modeLabel(data.game)}</small></div><button class="btn primary" data-action="resume">Resume game</button></div>` : ""}
-  <div class="section-title"><h2>How are we playing?</h2><small>1–8 players. Endless rematches.</small></div><section class="modes">
-  <article class="mode" style="--color:var(--orange)"><div class="mode-icon" aria-hidden="true">⚄</div><span class="tag">Around the table</span><h3>Bring your own dice</h3><p>The satisfying rattle of real dice. We’ll handle the scores, the bonuses, and who’s up next.</p><button class="btn" data-action="setup" data-mode="physical">Set the table</button></article>
-  <article class="mode featured" style="--color:var(--accent)"><div class="mode-icon" aria-hidden="true">⚅</div><span class="tag">All you need is this</span><h3>A pocketful of dice</h3><p>Roll, keep, and try your luck. Play solo or pass the screen around. No dice to lose under the sofa.</p><button class="btn primary" data-action="setup" data-mode="virtual">Let’s roll</button></article>
-  <article class="mode" style="--color:var(--purple)"><div class="mode-icon" aria-hidden="true">♧</div><span class="tag">Together, anywhere</span><h3>Same room. Any distance.</h3><p>Send an invite and make a night of it. Play with virtual dice or your own set, wherever you are.</p><button class="btn" data-action="online">Create a room</button></article></section>
-  <div class="lower-grid"><section><div class="section-title"><h2>The last few rounds</h2><button class="text-btn" data-action="nav" data-page="history">All history</button></div><div class="box">${list.length ? matchRows(list) : `<div class="empty"><span class="empty-icon">✧</span><strong>Every rivalry starts with a first round.</strong><p>Finish a game and your results will land here.<br>The good rolls deserve to be remembered.</p></div>`}</div></section>
-  <section><div class="section-title"><h2>Got an invitation?</h2><span class="tag">Up to 8 players</span></div><div class="box join-box"><h3>A seat is waiting for you.</h3><p>Enter your friend’s room code and pull up a chair.</p><form id="join-form" class="join-inline"><label class="screen-reader" for="room-code">Room code</label><input id="room-code" name="code" placeholder="ROOM CODE" minlength="8" maxlength="8" required autocomplete="off" autocapitalize="characters"><button class="btn" type="submit">Join room</button></form><small style="display:block;margin-top:16px">${authenticated ? "Your profile travels with you." : "Sign in with ChatGPT to join an online table."}</small></div></section></div>`;
+  return `<section class="welcome"><div class="welcome-dice" aria-hidden="true">${dieIcon(5)}${dieIcon(3)}</div><div><h1>Roll with it.</h1><p>Good friends. Questionable luck.</p></div></section>
+ ${data.game?.status === "playing" ? `<div class="resume-strip"><span>We saved your seat! <strong>${esc(data.game.players.map((p) => p.name).join(" · "))}</strong></span><button class="btn primary" data-action="resume">Resume game</button></div>` : ""}
+ <div class="section-title"><h2>How are we playing?</h2><small>1–8 players</small></div><section class="modes">
+ <article class="mode physical-mode" style="--color:#d63c2f"><div class="mode-picture" aria-hidden="true">${dieIcon(6)}${dieIcon(2)}</div><h3>Bring your own dice</h3><p>You roll the real ones. We’ll do the adding up.</p><button class="btn primary" data-action="setup" data-mode="physical">Set the table</button></article>
+ <article class="mode virtual-mode" style="--color:#2f6fdb"><div class="mode-picture" aria-hidden="true">${dieIcon(5)}${dieIcon(4)}</div><h3>Roll here</h3><p>Five dice. Three tries. Absolutely no blaming the app.</p><button class="btn primary" data-action="setup" data-mode="virtual">Let’s roll</button></article>
+ <article class="mode online-mode" style="--color:#8a4fd1"><div class="mode-picture friends-picture" aria-hidden="true"><span>☺</span><span>☺</span><span>☺</span></div><h3>Play with friends</h3><p>Same game, different sofas. Send a code and you’re in.</p><button class="btn primary" data-action="online">Create a room</button></article></section>
+ <div class="lower-grid"><section class="box join-box"><h2>Got a room code?</h2><form id="join-form" class="join-inline"><label class="screen-reader" for="room-code">Room code</label><input id="room-code" name="code" placeholder="ROOM CODE" minlength="8" maxlength="8" required autocomplete="off" autocapitalize="characters"><button class="btn" type="submit">Join room</button></form><small>Online games use your player profile.</small></section><section class="box"><div class="section-title" style="margin-top:0"><h2>Last time we played</h2><button class="text-btn" data-action="nav" data-page="history">All history</button></div>${list.length ? matchRows(list) : '<p class="muted empty-history">No scores to settle. Yet.</p>'}</section></div>`;
 }
 function setup(mode = "physical", online = false) {
   if (online && !user) {
@@ -236,7 +239,7 @@ function openProfile(callback) {
   const p = me();
   selectedColor = p.color || COLORS[0];
   dialog(
-    `<h2>Your seat at the club</h2><p>${user ? "Your profile and finished games follow you across devices." : "Choose a name to play on this device. Sign in to save across devices and play in rooms."}</p><form id="profile-form"><label>Your player name<input name="name" required maxlength="32" value="${esc(p.name === "You" ? "" : p.name)}" placeholder="What should we call you?" autocomplete="nickname"></label><label>Your color</label><div class="swatches">${COLORS.map((c) => `<button class="swatch ${c === selectedColor ? "selected" : ""}" style="--color:${c}" data-action="color" data-color="${c}" type="button" aria-label="Choose ${c}" aria-pressed="${c === selectedColor}"></button>`).join("")}</div><div class="error" role="alert"></div><button class="btn primary full" type="submit">${authenticated ? "Save profile" : "Save on this device"}</button></form>${!authenticated ? `<div class="rule-note"><p>Your local scores stay here. A profile adds cloud history and rooms.</p><a class="btn full" href="/signin-with-chatgpt?return_to=${encodeURIComponent(location.pathname + location.search)}" target="_top">Sign in with ChatGPT</a></div>` : `<div class="rule-note"><button class="text-btn" data-action="export" data-format="json">Download all your results</button><br><br><a href="/signout-with-chatgpt?return_to=%2F" target="_top">Sign out</a></div>`}`,
+    `<h2>Who’s rolling?</h2><p>${user ? "Your profile and finished games follow you across devices." : "Choose a name to play on this device. Sign in to save across devices and play in rooms."}</p><form id="profile-form"><label>Your player name<input name="name" required maxlength="32" value="${esc(p.name === "You" ? "" : p.name)}" placeholder="What should we call you?" autocomplete="nickname"></label><label>Your color</label><div class="swatches">${COLORS.map((c) => `<button class="swatch ${c === selectedColor ? "selected" : ""}" style="--color:${c}" data-action="color" data-color="${c}" type="button" aria-label="Choose ${c}" aria-pressed="${c === selectedColor}"></button>`).join("")}</div><div class="error" role="alert"></div><button class="btn primary full" type="submit">${authenticated ? "Save profile" : "Save on this device"}</button></form>${!authenticated ? `<div class="rule-note"><p>Your local scores stay here. A profile adds cloud history and rooms.</p><a class="btn full" href="/signin-with-chatgpt?return_to=${encodeURIComponent(location.pathname + location.search)}" target="_top">Sign in with ChatGPT</a></div>` : `<div class="rule-note"><button class="text-btn" data-action="export" data-format="json">Download all your results</button><br><br><a href="/signout-with-chatgpt?return_to=%2F" target="_top">Sign out</a></div>`}`,
   );
   profileCallback = callback;
 }
@@ -254,30 +257,12 @@ function play() {
     round = Math.min(13, Math.min(...g.players.map(filled)) + 1);
   const best = Math.max(...g.players.map(total)),
     winners = g.players.filter((p) => total(p) === best);
-  return `<div class="page-top"><div><div class="eyebrow">${room ? `Room ${room.code}` : "Your table"} · ${g.mode === "virtual" ? "Virtual dice" : "Real dice"}</div><h1>${finished ? "That was a good round." : `${esc(p.name)}’s turn`}</h1><p>${finished ? "Keep the rivalry going. There’s always another round." : `Round ${round} of 13 · ${g.players.length === 1 ? "Solo practice" : `${g.players.length} players at the table`}`}</p></div><div class="flex wrap">${room ? '<button class="btn small" data-action="invite">Copy invite</button>' : ""}<button class="btn small quiet" data-action="rules">How to play</button>${!room && !finished ? `<button class="btn small quiet" data-action="undo" ${!g.history.length ? "disabled" : ""}>Undo score</button>` : ""}</div></div>
+  return `<div class="page-top game-top"><div><div class="eyebrow">${room ? `Room ${room.code}` : "Your table"} · ${g.mode === "virtual" ? "Virtual dice" : "Real dice"}</div><h1>${finished ? "That was a good round." : `${esc(p.name)}’s turn`}</h1><p>${finished ? "Keep the rivalry going. There’s always another round." : `Round ${round} of 13 · ${g.players.length === 1 ? "Solo practice" : `${g.players.length} players at the table`}`}</p></div><div class="flex wrap"><button class="btn small" data-action="setup" data-mode="${g.mode}">New game</button>${room ? '<button class="btn small" data-action="invite">Copy invite</button>' : ""}<button class="btn small quiet" data-action="rules">How to play</button>${!room && !finished ? `<button class="btn small quiet" data-action="undo" ${!g.history.length ? "disabled" : ""}>Undo score</button>` : ""}</div></div>
   ${finished ? `<div class="winner flex between wrap"><div><div class="eyebrow" style="margin-bottom:8px">${g.players.length === 1 ? "Practice makes progress" : winners.length > 1 ? "Too close to call" : "The table has a winner"}</div><h2>${esc(winners.map((p) => p.name).join(" & "))} · ${best} points</h2><p class="muted" style="margin-bottom:0">${winners.length > 1 ? "A shared victory. Settle it in the rematch?" : "Good rolls, bold choices, one for the history books."}</p></div><div class="flex wrap"><button class="btn" data-action="export-game">Export result</button>${!room || room.host === user?.id ? '<button class="btn primary" data-action="rematch">Play a rematch</button>' : "<small>Waiting for the host’s rematch.</small>"}</div></div>` : ""}
-  <div class="game-layout"><div class="score-wrap"><table class="score-table"><caption class="screen-reader">Yahtzee scorecard. Select an open category for the current player.</caption><thead><tr><th scope="col">The scorecard</th>${g.players.map((x, i) => `<th scope="col" class="${i === g.turn && !finished ? "active" : ""}">${esc(x.name)}<small style="display:block">${total(x)} points</small></th>`).join("")}</tr></thead><tbody>
-  ${CATEGORIES.map(
-    ([k, n, face], i) =>
-      `${i === 0 || i === 6 ? `<tr class="section"><td colspan="${g.players.length + 1}">${i === 0 ? "THE NUMBERS · 63 earns a 35-point bonus" : "THE COMBINATIONS · Choose your moment"}</td></tr>` : ""}<tr><th scope="row">${esc(n)}<small>${face ? `Add all ${face}s` : { three: "Total of all five dice", four: "Total of all five dice", full: "Three + a pair · 25", small: "Four in a row · 30", large: "Five in a row · 40", yahtzee: "Five of a kind · 50", chance: "Anything goes · total" }[k]}</small></th>${g.players
-        .map((x, j) => {
-          const v = x.scores[k],
-            enabled =
-              v === undefined &&
-              j === g.turn &&
-              !finished &&
-              canPlay &&
-              (g.mode === "physical" || (g.rolls > 0 && values[k].allowed));
-          return `<td><button class="score-cell ${v === undefined ? (enabled ? "open" : "") : `filled ${v === 0 ? "zero" : ""}`}" ${enabled && g.mode === "virtual" ? 'data-suggested="true"' : ""} data-action="score" data-key="${k}" ${enabled ? "" : "disabled"} aria-label="${esc(x.name)}, ${n}, ${v === undefined ? (enabled && g.mode === "virtual" ? `${values[k].value} points available` : "unfilled") : `${v} points`}">${v === undefined ? (enabled && g.mode === "virtual" ? `<span class="accent">${values[k].value}</span>` : "—") : v}</button></td>`;
-        })
-        .join(
-          "",
-        )}</tr>${i === 5 ? `<tr><th scope="row">Upper bonus<small>35 points at 63</small></th>${g.players.map((x) => `<td><small>${upper(x) >= 63 ? '<span class="accent">+35 ✓</span>' : `${upper(x)} / 63`}</small><div class="progress"><i style="width:${Math.min(100, (upper(x) / 63) * 100)}%"></i></div></td>`).join("")}</tr>` : ""}`,
-  ).join("")}
-  <tr><th scope="row">Yahtzee bonuses<small>100 each, after a 50</small></th>${g.players.map((x) => `<td>${x.bonus ? `+${x.bonus}` : "—"}</td>`).join("")}</tr><tr class="total"><td>Total</td>${g.players.map((x) => `<td>${total(x)}</td>`).join("")}</tr></tbody></table></div>
-  <aside class="turn-card"><div class="eyebrow" style="margin-bottom:8px">${finished ? "In the books" : canPlay ? "The floor is yours" : "Across the table"}</div><h2>${esc(finished ? "Nice playing." : p.name)}</h2><small>${finished ? "Your result is saved in history." : canPlay ? "Take a breath. Trust the dice." : "Waiting for their next move…"}</small>
+  <div class="game-layout ${g.mode}">${scorecard(g, { wide: boardMedia.matches, canPlay })}
+  <aside class="turn-card ${g.mode === "physical" ? "physical-note" : ""}"><div class="eyebrow" style="margin-bottom:8px">${finished ? "In the books" : canPlay ? "The floor is yours" : "Across the table"}</div><h2>${esc(finished ? "Nice playing." : p.name)}</h2><small>${finished ? "Your result is saved in history." : canPlay ? "Take a breath. Trust the dice." : "Waiting for their next move…"}</small>
   ${g.mode === "virtual" && !finished ? `<div class="dice-tray" id="dice-tray">${g.dice.map((n, i) => die(n, `class="die ${g.held[i] ? "held" : ""}" data-action="hold" data-index="${i}" aria-label="Die ${i + 1}: ${g.rolls ? n : "not rolled"}${g.held[i] ? ", kept" : ""}" aria-pressed="${g.held[i]}" ${!canPlay || !g.rolls ? "disabled" : ""}`)).join("")}</div><div class="roll-count" aria-label="${g.rolls} of 3 rolls used">${[1, 2, 3].map((i) => `<i class="${g.rolls >= i ? "used" : ""}"></i>`).join("")}</div><button class="btn primary full" data-action="roll" ${g.rolls >= 3 || !canPlay ? "disabled" : ""}>${g.rolls === 0 ? "Roll the dice" : g.rolls === 3 ? "Choose a category" : `Roll again · ${3 - g.rolls} left`}</button><p class="turn-note">${g.rolls ? "Tap dice to keep them. Choose any available score when you’re ready." : "Your first roll is waiting. Then keep your favorites and roll up to two more times."}</p>${jokerInfo(g, p).repeat ? `<p class="accent small">Another Yahtzee! ${jokerInfo(g, p).bonus ? "+100 bonus. " : ""}${jokerInfo(g, p).force ? "Score the matching upper category." : "Joker scoring is available."}</p>` : ""}` : !finished ? `<div class="dice-tray" aria-hidden="true">${die(5, 'tabindex="-1" disabled')}${die(2, 'tabindex="-1" disabled')}</div><p class="turn-note">Roll your own dice, then tap an open category in your column. We’ll take care of the math.</p>` : '<p class="turn-note">Your scorecard, your rivals, your story. Find this round in your history any time.</p>'}
-  ${room ? `<div class="connection ${connection ? "error" : ""}" role="status">${esc(connection || "Table connected · updates every 2 seconds")}</div>` : "<small>Saved on this device as you play.</small>"}<div class="rule-note">${room ? "Every player controls their own turns. Virtual dice are rolled by the server." : "Real dice or virtual dice: the same classic 13-category game. Local players keep their own history on this device."}</div></aside></div>`;
+  ${room ? `<div class="connection ${connection ? "error" : ""}" role="status">${esc(connection || "Everyone’s at the same table.")}</div>` : "<small>Saved on this device as you play.</small>"}<div class="rule-note">${room ? "Every player controls their own turns. Virtual dice are rolled by the server." : "Real dice or virtual dice: the same classic 13-category game. Local players keep their own history on this device."}</div></aside></div>`;
 }
 function exitRoom(message) {
   room = null;
@@ -288,14 +273,14 @@ function exitRoom(message) {
 }
 function lobby() {
   const g = room.game;
-  return `<section class="lobby"><div class="page-top"><div><div class="eyebrow">The night starts here</div><h1>Pull up a chair.</h1><p>${g.mode === "virtual" ? "Virtual dice are ready." : "Bring your own dice."} Share the invite and gather your people.</p></div></div><div class="box"><small>YOUR ROOM CODE</small><div class="lobby-code">${room.code}</div><div class="flex wrap"><button class="btn primary" data-action="invite">Copy invite link</button><button class="btn" data-action="copy-code">Copy code</button></div><div class="seats">${g.players.map((p, i) => `<div class="seat">${avatar({ ...p, color: COLORS[i] })}<div>${esc(p.name)}<small style="display:block">${p.id === room.host ? "Host" : "Ready to play"}${p.id === user?.id ? " · You" : ""}</small></div>${room.host === user?.id && p.id !== user.id ? `<button class="text-btn" style="margin-left:auto" data-action="remove-seat" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)} from room">Remove</button>` : ""}</div>`).join("")}${g.players.length < 8 ? '<div class="seat empty-seat">+ There’s room for more</div>' : ""}</div><div class="flex between wrap"><small>${g.players.length} of 8 seats taken</small>${room.host === user?.id ? `<button class="btn primary" data-action="start-room" ${g.players.length < 2 ? "disabled" : ""}>Start the game</button>` : "<small>The host will start when everyone is here.</small>"}</div><div style="margin-top:20px"><button class="text-btn" data-action="leave-room">${room.host === user?.id ? "Close this room" : "Leave this room"}</button></div><p class="connection ${connection ? "error" : ""}" style="margin:20px 0 0" role="status">${esc(connection || "Table connected · updates every 2 seconds")}</p></div></section>`;
+  return `<section class="lobby"><div class="page-top"><div><div class="eyebrow">The night starts here</div><h1>Pull up a chair.</h1><p>${g.mode === "virtual" ? "Virtual dice are ready." : "Bring your own dice."} Share the invite and gather your people.</p></div></div><div class="box"><small>YOUR ROOM CODE</small><div class="lobby-code">${room.code}</div><div class="flex wrap"><button class="btn primary" data-action="invite">Copy invite link</button><button class="btn" data-action="copy-code">Copy code</button></div><div class="seats">${g.players.map((p, i) => `<div class="seat">${avatar({ ...p, color: COLORS[i] })}<div>${esc(p.name)}<small style="display:block">${p.id === room.host ? "Host" : "Ready to play"}${p.id === user?.id ? " · You" : ""}</small></div>${room.host === user?.id && p.id !== user.id ? `<button class="text-btn" style="margin-left:auto" data-action="remove-seat" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)} from room">Remove</button>` : ""}</div>`).join("")}${g.players.length < 8 ? '<div class="seat empty-seat">+ There’s room for more</div>' : ""}</div><div class="flex between wrap"><small>${g.players.length} of 8 seats taken</small>${room.host === user?.id ? `<button class="btn primary" data-action="start-room" ${g.players.length < 2 ? "disabled" : ""}>Start the game</button>` : "<small>The host will start when everyone is here.</small>"}</div><div style="margin-top:20px"><button class="text-btn" data-action="leave-room">${room.host === user?.id ? "Close this room" : "Leave this room"}</button></div><p class="connection ${connection ? "error" : ""}" style="margin:20px 0 0" role="status">${esc(connection || "Everyone’s at the same table.")}</p></div></section>`;
 }
 function historyPage() {
   const all = games(),
     list = all.filter(
       (g) => filter === "all" || g.mode === filter || g.source === filter,
     );
-  return `<div class="page-top"><div><div class="eyebrow">The good rolls, remembered</div><h1>Your playing history</h1><p>Every table has a story. These are yours.</p></div><div class="flex wrap"><button class="btn" data-action="export" data-format="csv" ${!all.length ? "disabled" : ""}>Export CSV</button><button class="btn quiet" data-action="export" data-format="json" ${!all.length ? "disabled" : ""}>Export JSON</button></div></div><div class="history-filters"><label class="screen-reader" for="history-filter">Filter matches</label><select id="history-filter"><option value="all">All games</option><option value="physical" ${filter === "physical" ? "selected" : ""}>Real dice</option><option value="virtual" ${filter === "virtual" ? "selected" : ""}>Virtual dice</option><option value="room" ${filter === "room" ? "selected" : ""}>Online rooms</option></select><small>${list.length} ${list.length === 1 ? "game" : "games"} · ${user ? "Cloud + this device" : "This device"}</small></div><div class="box">${list.length ? matchRows(list) : '<div class="empty"><span class="empty-icon">◷</span><strong>A clean scorecard. A fresh start.</strong><p>Completed games appear here with scores, player details, and a result you can export.</p><button class="btn primary" data-action="nav" data-page="home">Start your first round</button></div>'}</div>${data.pending.some((g) => g.players.some((p) => p.id === user?.id)) && user ? '<p class="small">Some local results are waiting to sync. <button class="text-btn" data-action="sync">Try sync again</button></p>' : ""}`;
+  return `<div class="page-top"><div><div class="eyebrow">The good rolls, remembered</div><h1>Your playing history</h1><p>The glorious wins. The spectacular disasters.</p></div><div class="flex wrap"><button class="btn" data-action="export" data-format="csv" ${!all.length ? "disabled" : ""}>Export CSV</button><button class="btn quiet" data-action="export" data-format="json" ${!all.length ? "disabled" : ""}>Export JSON</button></div></div><div class="history-filters"><label class="screen-reader" for="history-filter">Filter matches</label><select id="history-filter"><option value="all">All games</option><option value="physical" ${filter === "physical" ? "selected" : ""}>Real dice</option><option value="virtual" ${filter === "virtual" ? "selected" : ""}>Virtual dice</option><option value="room" ${filter === "room" ? "selected" : ""}>Online rooms</option></select><small>${list.length} ${list.length === 1 ? "game" : "games"} · ${user ? "Cloud + this device" : "This device"}</small></div><div class="box">${list.length ? matchRows(list) : '<div class="empty"><span class="empty-icon">◷</span><strong>A clean scorecard. A fresh start.</strong><p>Completed games appear here with scores, player details, and a result you can export.</p><button class="btn primary" data-action="nav" data-page="home">Start your first round</button></div>'}</div>${data.pending.some((g) => g.players.some((p) => p.id === user?.id)) && user ? '<p class="small">Some local results are waiting to sync. <button class="text-btn" data-action="sync">Try sync again</button></p>' : ""}`;
 }
 function statsPage() {
   const mine = me(),
@@ -305,7 +290,7 @@ function statsPage() {
     s = stats(matches, mine.id),
     insight = insights(matches, mine.id),
     players = data.profiles;
-  return `<div class="page-top"><div><div class="eyebrow">A friendly competitive streak</div><h1>Your game, in numbers.</h1><p>${esc(mine.name)}’s highs, habits, and favorite rivalries.</p></div>${!user && players.length > 1 ? `<label>Player<select id="stats-player">${players.map((p) => `<option value="${esc(p.id)}" ${p.id === mine.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>` : '<button class="btn quiet" data-action="profile">Your profile</button>'}</div><div class="stats-grid">${[
+  return `<div class="page-top"><div><div class="eyebrow">The scores don’t lie</div><h1>Bragging rights.</h1><p>${esc(mine.name)}’s highs, habits, and favorite rivalries.</p></div>${!user && players.length > 1 ? `<label>Player<select id="stats-player">${players.map((p) => `<option value="${esc(p.id)}" ${p.id === mine.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>` : '<button class="btn quiet" data-action="profile">Your profile</button>'}</div><div class="stats-grid">${[
     ["Games played", s.played, "Every round counts"],
     ["Personal best", s.best, "A score to chase"],
     ["Average score", s.average, "Your usual good form"],
@@ -330,13 +315,18 @@ function statsPage() {
             "",
           )}</div><p class="small" style="margin:20px 0 0">Oldest on the left · most recent on the right</p>`
       : '<div class="empty"><strong>Your first score sets the benchmark.</strong><p>Finish a game to start spotting your form.</p></div>'
-  }</section><section class="box"><h2 style="font-weight:500;font-size:1.35rem">Friendly rivalries</h2>${s.rivals.length ? s.rivals.map((r, i) => `<button class="rival rival-button" data-action="rival" data-id="${esc(r.id)}">${avatar({ ...r, color: COLORS[(i + 1) % 8] })}<div class="grow"><strong>${esc(r.name)}</strong><small style="display:block">${r.played} games · ${r.margin >= 0 ? "+" : ""}${Math.round(r.margin / r.played)} avg. margin</small></div><div class="record">${r.wins}–${r.losses}–${r.ties}<small>W · L · D</small></div></button>`).join("") : '<div class="empty"><strong>A worthy rival changes everything.</strong><p>Play with a friend to start your head-to-head record.</p></div>'}</section></div><div class="section-title"><h2>Your scoring fingerprint</h2><label class="screen-reader" for="stats-mode">Stats dice mode</label><select id="stats-mode" style="width:170px"><option value="all">All dice modes</option><option value="physical" ${statsMode === "physical" ? "selected" : ""}>Real dice</option><option value="virtual" ${statsMode === "virtual" ? "selected" : ""}>Virtual dice</option></select></div><div class="lower-grid" style="margin-top:0"><section class="box"><div class="section-title" style="margin-top:0"><h2>Category averages</h2><small>Average · best</small></div>${insight.categories.map((c) => `<div class="category-row"><span>${c.name}</span><div class="category-track"><i style="width:${Math.min(100, (c.average / ({ full: 25, small: 30, large: 40, yahtzee: 50 }[c.key] || 30)) * 100)}%"></i></div><strong>${c.average}<small> / ${c.best}</small></strong></div>`).join("")}<p class="small" style="margin:18px 0 0">${insight.upperBonuses} upper bonuses · ${insight.yahtzees} Yahtzees rolled</p></section><section class="box"><h2 style="font-weight:500;font-size:1.35rem">Little milestones. Big feelings.</h2><div class="milestones">${insight.milestones.map((m) => `<div class="milestone ${m.earned ? "earned" : ""}"><span aria-hidden="true">${m.earned ? "✧" : "◇"}</span><strong>${m.name}</strong><small>${m.description}</small><span class="screen-reader">${m.earned ? "Earned" : "Not yet earned"}</span></div>`).join("")}</div></section></div><p class="small">Wins and draws compare the whole table. Rival records compare you directly with each opponent. Solo practice builds your score stats.</p>`;
+  }</section><section class="box"><h2 style="font-weight:500;font-size:1.35rem">Friendly rivalries</h2>${s.rivals.length ? s.rivals.map((r, i) => `<button class="rival rival-button" data-action="rival" data-id="${esc(r.id)}">${avatar({ ...r, color: COLORS[(i + 1) % 8] })}<div class="grow"><strong>${esc(r.name)}</strong><small style="display:block">${r.played} games · ${r.margin >= 0 ? "+" : ""}${Math.round(r.margin / r.played)} avg. margin</small></div><div class="record">${r.wins}–${r.losses}–${r.ties}<small>W · L · D</small></div></button>`).join("") : '<div class="empty"><strong>A worthy rival changes everything.</strong><p>Play with a friend to start your head-to-head record.</p></div>'}</section></div><div class="section-title"><h2>Your lucky spots</h2><label class="screen-reader" for="stats-mode">Stats dice mode</label><select id="stats-mode" style="width:170px"><option value="all">All dice modes</option><option value="physical" ${statsMode === "physical" ? "selected" : ""}>Real dice</option><option value="virtual" ${statsMode === "virtual" ? "selected" : ""}>Virtual dice</option></select></div><div class="lower-grid" style="margin-top:0"><section class="box"><div class="section-title" style="margin-top:0"><h2>Category averages</h2><small>Average · best</small></div>${insight.categories.map((c) => `<div class="category-row"><span>${c.name}</span><div class="category-track"><i style="width:${Math.min(100, (c.average / ({ full: 25, small: 30, large: 40, yahtzee: 50 }[c.key] || 30)) * 100)}%"></i></div><strong>${c.average}<small> / ${c.best}</small></strong></div>`).join("")}<p class="small" style="margin:18px 0 0">${insight.upperBonuses} upper bonuses · ${insight.yahtzees} Yahtzees rolled</p></section><section class="box"><h2 style="font-weight:500;font-size:1.35rem">Little milestones. Big feelings.</h2><div class="milestones">${insight.milestones.map((m) => `<div class="milestone ${m.earned ? "earned" : ""}"><span aria-hidden="true">${m.earned ? "✧" : "◇"}</span><strong>${m.name}</strong><small>${m.description}</small><span class="screen-reader">${m.earned ? "Earned" : "Not yet earned"}</span></div>`).join("")}</div></section></div><p class="small">Wins and draws compare the whole table. Rival records compare you directly with each opponent. Solo practice builds your score stats.</p>`;
 }
 function render() {
   const p = me();
+  const playing = page === "play" && game()?.status === "playing";
+  document.documentElement.style.setProperty(
+    "--pc",
+    playing ? PLAYER_COLORS[game().turn] : "#d63c2f",
+  );
   $("#app").innerHTML =
-    `${fixture ? `<div class="fixture-banner">Preview scenario: ${esc(fixtureName)} · simulated scores · changes are not saved</div>` : ""}<div class="shell"><header class="header"><a class="brand" href="#home"><img src="/icon.svg" alt="">yahtzee <span>club</span></a><nav class="nav" aria-label="Main navigation">${[
-      ["home", "The clubhouse"],
+    `${fixture ? `<div class="fixture-banner">Preview scenario: ${esc(fixtureName)} · simulated scores · changes are not saved</div>` : ""}<div class="shell ${page === "play" ? "playing" : ""}"><header class="header"><a class="brand" href="#home"><img src="/icon.svg" alt="">Yahtzee</a><nav class="nav" aria-label="Main navigation">${[
+      ["home", "Play"],
       ["play", "Your table"],
       ["history", "History"],
       ["stats", "Your stats"],
@@ -347,7 +337,7 @@ function render() {
       )
       .join(
         "",
-      )}</nav><button class="profile-btn" data-action="profile">${avatar(p)}${esc(p.name === "You" ? "Your profile" : p.name)}</button></header><main>${page === "play" ? play() : page === "history" ? historyPage() : page === "stats" ? statsPage() : home()}</main><footer class="footer"><span>Good dice. Great company. One more round.</span><div class="flex wrap"><button class="text-btn" data-action="rules">The rules</button><a href="/classic">Classic scorecard</a><button class="text-btn" data-action="privacy">Your data</button></div></footer></div>`;
+      )}</nav><button class="theme-button" data-action="theme" aria-label="Switch to ${document.documentElement.dataset.theme === "dark" ? "light" : "dark"} mode">${document.documentElement.dataset.theme === "dark" ? "☀" : "☾"}</button><button class="profile-btn" data-action="profile">${avatar(p)}${esc(p.name === "You" ? "Your profile" : p.name)}</button></header><main>${page === "play" ? play() : page === "history" ? historyPage() : page === "stats" ? statsPage() : home()}</main><footer class="footer"><span>Good dice. Great company. One more round.</span><div class="flex wrap"><button class="text-btn" data-action="rules">The rules</button><a href="/classic">Classic scorecard</a><button class="text-btn" data-action="privacy">Your data</button></div></footer></div>`;
   const table = $(".score-wrap"),
     active = $(".score-table thead .active");
   if (
@@ -576,21 +566,21 @@ async function downloadCard(g) {
   canvas.width = 1200;
   canvas.height = 570 + g.players.length * 94;
   const c = canvas.getContext("2d");
-  c.fillStyle = "#101917";
+  c.fillStyle = "#edf1f8";
   c.fillRect(0, 0, canvas.width, canvas.height);
   c.strokeStyle = "#334139";
   c.lineWidth = 2;
   c.strokeRect(35, 35, 1130, canvas.height - 70);
-  c.fillStyle = "#b4f272";
-  c.font = '700 34px "Space Grotesk", sans-serif';
-  c.fillText("yahtzee club", 85, 112);
-  c.fillStyle = "#a3b0a6";
-  c.font = '20px "DM Sans", sans-serif';
+  c.fillStyle = "#d63c2f";
+  c.font = '700 34px "Fredoka", sans-serif';
+  c.fillText("Yahtzee", 85, 112);
+  c.fillStyle = "#596b80";
+  c.font = '20px "Fredoka", sans-serif';
   c.fillText(date(g.finishedAt) + "  ·  " + modeLabel(g), 85, 160);
   const best = Math.max(...g.players.map((p) => p.total)),
     winners = g.players.filter((p) => p.total === best);
-  c.fillStyle = "#b4f272";
-  c.font = '18px "DM Sans", sans-serif';
+  c.fillStyle = "#d63c2f";
+  c.font = '18px "Fredoka", sans-serif';
   c.fillText(
     g.players.length === 1
       ? "A LITTLE PRACTICE. A LITTLE MAGIC."
@@ -600,8 +590,8 @@ async function downloadCard(g) {
     85,
     235,
   );
-  c.fillStyle = "#f4f6ec";
-  c.font = '500 58px "Space Grotesk", sans-serif';
+  c.fillStyle = "#172130";
+  c.font = '500 58px "Fredoka", sans-serif';
   c.fillText(
     g.players.length === 1
       ? "A round to remember."
@@ -611,8 +601,8 @@ async function downloadCard(g) {
     85,
     315,
   );
-  c.fillStyle = "#a3b0a6";
-  c.font = '24px "DM Sans", sans-serif';
+  c.fillStyle = "#596b80";
+  c.font = '24px "Fredoka", sans-serif';
   c.fillText(
     `${g.players.length} ${g.players.length === 1 ? "player" : "players"} · 13 rounds · ${best} points to remember`,
     85,
@@ -622,22 +612,22 @@ async function downloadCard(g) {
     .sort((a, b) => b.total - a.total)
     .forEach((p, i) => {
       const y = 420 + i * 94;
-      c.fillStyle = p.total === best ? "#293c27" : "#192420";
+      c.fillStyle = p.total === best ? "#ffe7e2" : "#ffffff";
       c.beginPath();
       c.roundRect(80, y, 1040, 78, 14);
       c.fill();
-      c.fillStyle = p.total === best ? "#b4f272" : "#f4f6ec";
-      c.font = '500 28px "DM Sans", sans-serif';
+      c.fillStyle = p.total === best ? "#d63c2f" : "#172130";
+      c.font = '500 28px "Fredoka", sans-serif';
       let n = p.name;
       while (c.measureText(n).width > 760) n = n.slice(0, -2) + "…";
       c.fillText(n, 106, y + 49);
-      c.font = '500 36px "Space Grotesk", sans-serif';
+      c.font = '500 36px "Fredoka", sans-serif';
       c.textAlign = "right";
       c.fillText(String(p.total), 1088, y + 51);
       c.textAlign = "left";
     });
-  c.fillStyle = "#a3b0a6";
-  c.font = '20px "DM Sans", sans-serif';
+  c.fillStyle = "#596b80";
+  c.font = '20px "Fredoka", sans-serif';
   c.fillText(
     "Good dice. Great company. One more round.",
     85,
@@ -735,6 +725,16 @@ document.addEventListener("click", async (event) => {
   const b = event.target.closest("[data-action]");
   if (!b || b.disabled) return;
   const action = b.dataset.action;
+  if (action === "theme") {
+    const theme =
+      document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem("yahtzee-theme", JSON.stringify(theme));
+    } catch {}
+    render();
+    return;
+  }
   if (action === "close") return closeDialog();
   if (action === "nav") return go(b.dataset.page);
   if (action === "setup") return setup(b.dataset.mode);

@@ -42,6 +42,10 @@ For local authenticated QA, `wrangler.jsonc` enables `LOCAL_DEV`; requests to lo
 
 Named browser fixtures are available only on localhost: `?fixture=empty`, `typical`, `peak`, or `edge-cases`. They use the original app's Player 1–8 roster and simulated scores from the game rules. Fixture changes are never persisted.
 
+## GitHub and Vercel
+
+Source repository: [matiasconcha11/yahtzee-scorecard](https://github.com/matiasconcha11/yahtzee-scorecard). The repository includes the complete app, original HTML, and build scripts. Current hosting uses a Cloudflare Worker, D1, and Sites authentication. Moving the full app to Vercel requires adapting the server entrypoint, database access, and identity provider; the current Worker bundle is not a Vercel server build.
+
 ## Architecture and deployment
 
 - `src/engine.js`: shared rules, turn transitions, scoring, summaries, and rivalry calculations.

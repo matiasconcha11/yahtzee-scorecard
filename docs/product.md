@@ -8,6 +8,8 @@ The first release supports the full 13-round game in all three settings, up to e
 
 ## Decisions
 
+- December 10 design correction: use the original HTML scorecard as the visual and layout foundation. Restore Fredoka, light surfaces, individual player colors, the horizontal desktop board, and the vertical phone board. Keep new modes, records, and rooms secondary to playing.
+
 - Keep the original scorecard as the classic view and offer same-origin migration of its saved state.
 - Offer local play without sign-in. Use the hosting platform's ChatGPT sign-in for persistent identities and rooms rather than creating a separate credential database.
 - Support physical and virtual dice within online rooms. The dice mode belongs to a table; all players use that mode for the match.

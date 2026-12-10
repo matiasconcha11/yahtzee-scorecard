@@ -1,4 +1,37 @@
 import { test, expect } from "@playwright/test";
+test("original scoreboard layout follows the screen and keeps scores and theme", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "Set the table", exact: true })
+    .click();
+  await page.locator("#player-count").selectOption("8");
+  await page
+    .getByRole("button", { name: "Start playing", exact: true })
+    .click();
+  await expect(page.locator(".board-wide tbody tr")).toHaveCount(8);
+  await expect(
+    page.locator(".board-wide .board-categories .category-die"),
+  ).toHaveCount(6);
+  await page.locator('[data-action="score"][data-key="ones"]').first().click();
+  await page.getByRole("button", { name: "1 1 pts", exact: true }).click();
+  await expect(
+    page.locator(".board-wide tbody tr.active .player-name"),
+  ).toHaveText("Player 2");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".board-tall")).toBeVisible();
+  await expect(
+    page.locator(".board-tall .score-cell.filled").first(),
+  ).toHaveText("1");
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(
+    page.locator(".board-tall .score-cell.filled").first(),
+  ).toHaveText("1");
+});
 test("phone: real-dice match, undo, finish, stats, persistence and export", async ({
   page,
 }) => {
@@ -139,9 +172,7 @@ test("virtual dice: roll, keep, reroll, score and resume", async ({ page }) => {
       (p) => p.id,
     ),
   );
-  await page
-    .getByRole("button", { name: "The clubhouse", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.getByRole("button", { name: "Let’s roll", exact: true }).click();
   await page.locator('[name="player-0"]').fill("Player 2");
   await page.locator('[name="player-1"]').fill("You");
