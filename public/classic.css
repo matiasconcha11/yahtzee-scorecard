@@ -1144,3 +1144,4 @@ select {
     max-width: none;
   }
 }
+.classic-board .score-table .score-cell{padding:0;line-height:normal}
