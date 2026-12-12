@@ -1,0 +1,117 @@
+{
+  "at": "2026-12-12T06:19:03.906Z",
+  "baseURL": "https://yahtzee-scorecard-phi.vercel.app",
+  "navigation": {
+    "ttfbMs": 57,
+    "domContentLoadedMs": 632,
+    "resources": [
+      {
+        "path": "/assets/table.a44868b2b21dd9af.css",
+        "bytes": 9969,
+        "durationMs": 210
+      },
+      {
+        "path": "/assets/app.c3afe0de7c39a105.js",
+        "bytes": 22421,
+        "durationMs": 210
+      },
+      {
+        "path": "/api/me",
+        "bytes": 99,
+        "durationMs": 197
+      },
+      {
+        "path": "/icon.svg",
+        "bytes": 398,
+        "durationMs": 196
+      }
+    ]
+  },
+  "roomReads": [
+    {
+      "conditional": false,
+      "status": 200,
+      "bytes": 431,
+      "ms": 196,
+      "serverTiming": "auth;dur=0.7, db;dur=3.7, db_queries;desc=\"1\", app;dur=4.8"
+    },
+    {
+      "conditional": false,
+      "status": 200,
+      "bytes": 431,
+      "ms": 208,
+      "serverTiming": "auth;dur=6.4, db;dur=3.6, db_queries;desc=\"1\", app;dur=10.3"
+    },
+    {
+      "conditional": false,
+      "status": 200,
+      "bytes": 431,
+      "ms": 225,
+      "serverTiming": "auth;dur=1.3, db;dur=3.6, db_queries;desc=\"1\", app;dur=5.3"
+    },
+    {
+      "conditional": false,
+      "status": 200,
+      "bytes": 431,
+      "ms": 205,
+      "serverTiming": "auth;dur=0.5, db;dur=3.6, db_queries;desc=\"1\", app;dur=4.5"
+    },
+    {
+      "conditional": false,
+      "status": 200,
+      "bytes": 431,
+      "ms": 200,
+      "serverTiming": "auth;dur=1.6, db;dur=3.6, db_queries;desc=\"1\", app;dur=5.5"
+    },
+    {
+      "conditional": false,
+      "status": 200,
+      "bytes": 431,
+      "ms": 196,
+      "serverTiming": "auth;dur=0.7, db;dur=3.9, db_queries;desc=\"1\", app;dur=4.9"
+    },
+    {
+      "conditional": true,
+      "status": 304,
+      "bytes": 0,
+      "ms": 201,
+      "serverTiming": null
+    },
+    {
+      "conditional": true,
+      "status": 304,
+      "bytes": 0,
+      "ms": 200,
+      "serverTiming": null
+    },
+    {
+      "conditional": true,
+      "status": 304,
+      "bytes": 0,
+      "ms": 192,
+      "serverTiming": null
+    },
+    {
+      "conditional": true,
+      "status": 304,
+      "bytes": 0,
+      "ms": 203,
+      "serverTiming": null
+    },
+    {
+      "conditional": true,
+      "status": 304,
+      "bytes": 0,
+      "ms": 194,
+      "serverTiming": null
+    },
+    {
+      "conditional": true,
+      "status": 304,
+      "bytes": 0,
+      "ms": 193,
+      "serverTiming": null
+    }
+  ],
+  "eightPlayerFinishedStateBytes": 1720
+}

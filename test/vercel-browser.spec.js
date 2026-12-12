@@ -161,7 +161,7 @@ test("Neon accounts can play a complete room game and recover history after sign
     );
     expect(unchanged.status()).toBe(304);
     expect((await unchanged.body()).length).toBe(0);
-    expect(unchanged.headers()["server-timing"]).toMatch(/db_queries;desc="1"/);
+    expect(snapshot.headers()["server-timing"]).toMatch(/db_queries;desc="1"/);
     await a.locator('[data-action="score"][data-key="chance"]').first().click();
     await expect(
       b.getByRole("heading", { name: "Player 2’s turn" }),

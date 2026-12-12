@@ -111,6 +111,6 @@ The production aliases `https://yahtzee-scorecard-phi.vercel.app` and `https://y
 
 ## Performance
 
-Vercel serves the HTML, fingerprinted JavaScript, and combined CSS from its CDN. The API runs in `iad1`, beside the existing Neon database. Active room reads use one database query and return an empty 304 response when the authenticated member already has the latest version. Online state excludes undo snapshots; local undo is preserved. `Server-Timing` reports authentication time, database time, query count, and total handler time.
+Vercel serves the HTML, fingerprinted JavaScript, and combined CSS from its CDN. The API runs in `iad1`, beside the existing Neon database. Active room reads use one database query and return an empty 304 response when the authenticated member already has the latest version. Online state excludes undo snapshots; local undo is preserved. `Server-Timing` on full API responses reports authentication time, database time, query count, and total handler time.
 
 Measurements, tradeoffs, and the repeatable live benchmark are documented in [docs/performance.md](docs/performance.md).

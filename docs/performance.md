@@ -13,7 +13,7 @@ Reduce work on the move and spectator update paths, preserve server authority, a
 - Send pending keep selections in ordered batches, with immediate local feedback. A retry recomputes the requested mask against the refreshed state and only proceeds during the same turn and roll. Rerolls wait for pending batches.
 - Patch rival keep selections without replacing the scoreboard or dice buttons. Rolls and turn changes still render the appropriate new board.
 - Schedule the next poll after the current request finishes. Spectators wait 800 ms, the player whose turn it is waits 2.5 seconds, lobby players 1 second, finished rooms 3 seconds, and other visible pages 5 seconds. Hidden tabs stop. Focus and reconnect trigger a refresh. Failures back off exponentially with jitter, capped around 15 seconds.
-- Add per-request `Server-Timing` entries for `auth`, `db`, `db_queries`, and `app`. These expose durations and counts, without SQL, identities, or credentials.
+- Add `Server-Timing` entries on full API responses for `auth`, `db`, `db_queries`, and `app`. These expose durations and counts, without SQL, identities, or credentials.
 
 ## Measurements
 
@@ -29,6 +29,16 @@ The pre-change live sample is in [performance/before.json](performance/before.js
 | Static JS/CSS delivery | Function requests | CDN with fingerprinted assets |
 
 The keep test injects 180 ms of latency and one version conflict; the assertion verifies two successful saves plus one retry. State sizes are uncompressed fixture JSON, not compressed transfer sizes. The original room read sample was roughly 200–240 ms end to end, including network time.
+
+The production follow-up is in [performance/after.json](performance/after.json):
+
+| Small live sample | Before | After |
+| --- | --- | --- |
+| Ordinary room read, median of 6 | 209.5 ms | 202.5 ms |
+| Conditional room read, median of 6 | 206 ms, full response | 197 ms, empty response |
+| CSS encoded body size, fresh browser load | 12,073 bytes in two requests | 9,969 bytes in one request |
+
+Warm full room responses reported roughly 5 ms of server work, including about 3.6 ms of database time. This makes the remaining network and polling delay the larger latency targets. The timing differences above are too small and the sample too limited to establish a general end-to-end speedup. The reliable improvements are payload size, database query count, batching, DOM preservation, and CDN cache hits. Vercel omitted `Server-Timing` from the deployed 304 responses, so inspect the timing header on a full response. Production checks confirmed `x-vercel-cache: HIT` and immutable cache headers for fingerprinted assets.
 
 ## Repeat the measurement
 
