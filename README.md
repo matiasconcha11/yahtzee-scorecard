@@ -91,7 +91,7 @@ The Neon Auth SDK is pinned. Dependency overrides select patched Better Auth and
 
 Deploy through the Sites skill workflow: build and test, push the exact source commit to the registered Site repository, package its Worker and migrations, save a version, and deploy. The GitHub repository remains the source project and is mirrored to the Site source repository for releases. Local Wrangler storage is separate from the hosted D1 database.
 
-Room updates use two-second polling while the page is visible. Reopening an invite link restores a member's seat. Real-dice games rely on players entering honest scores and applying physical joker placement; local records are marked separately from room results. There is no public ranked leaderboard.
+Room updates poll every 800 ms while the page is visible, with one request at a time and an immediate refresh when the tab regains focus. Rival keep selections can interrupt a roll animation so newer state stays visible. Your own keep selections appear immediately and save in order; rerolls wait for them to finish. Version conflicts refresh and retry the explicit keep choice only if the same turn and roll are still active. Reopening an invite link restores a member's seat. Real-dice games rely on players entering honest scores and applying physical joker placement; local records are marked separately from room results. There is no public ranked leaderboard.
 
 The manifest supports adding the app to a home screen. It does not cache the app for offline launches. Once loaded, local gameplay needs no server; cloud sync and rooms need connectivity. The standalone original `index.html` remains usable offline.
 

@@ -71,6 +71,9 @@ let user = null,
   room = null,
   page = location.hash.slice(1) || "home",
   busy = false,
+  polling = false,
+  holdQueue = [],
+  holdFlight = null,
   diceAnimation = null,
   connection = "",
   noticeTimer,
@@ -108,7 +111,21 @@ function me() {
   );
 }
 function game() {
-  return room?.game || data.game;
+  const g = room?.game || data.game;
+  if (!room || !holdQueue.length) return g;
+  const held = [...g.held];
+  for (const choice of holdQueue)
+    if (sameRoll(g, choice)) held[choice.index] = choice.held;
+  return { ...g, held };
+}
+function sameRoll(g, choice) {
+  return (
+    g?.id === choice.gameId &&
+    g.turn === choice.turn &&
+    g.rolls === choice.rolls &&
+    g.lastRoll?.id === choice.rollId &&
+    g.status === "playing"
+  );
 }
 function games() {
   const merged = new Map();
@@ -136,6 +153,7 @@ async function api(path, method = "GET", body) {
     method,
     headers: body ? { "Content-Type": "application/json" } : {},
     body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(15000),
   });
   const result = await r.json();
   if (!r.ok)
@@ -286,14 +304,15 @@ function play() {
     round = Math.min(13, Math.min(...g.players.map(filled)) + 1);
   const best = Math.max(...g.players.map(total)),
     winners = g.players.filter((p) => total(p) === best);
-  return `<div class="page-top game-top"><div><div class="eyebrow">${room ? `Room ${room.code}` : "Your table"} · ${g.mode === "virtual" ? "Virtual dice" : "Real dice"}</div><h1>${finished ? "That was a good round." : `${esc(p.name)}’s turn`}</h1><p>${finished ? "Keep the rivalry going. There’s always another round." : `Round ${round} of 13 · ${g.players.length === 1 ? "Solo practice" : `${g.players.length} players at the table`}`}</p></div><div class="flex wrap"><button class="btn small" data-action="setup" data-mode="${g.mode}">New game</button>${room ? '<button class="btn small" data-action="invite">Copy invite</button>' : ""}<button class="btn small quiet" data-action="rules">How to play</button>${!room && !finished ? `<button class="btn small quiet" data-action="undo" ${!g.history.length ? "disabled" : ""}>Undo score</button>` : ""}</div></div>
+  return `<div class="page-top game-top"><div><div class="eyebrow">${room ? `Room ${room.code}` : "Your table"} · ${g.mode === "virtual" ? "Virtual dice" : "Real dice"}</div><h1>${finished ? "That was a good round." : `${esc(p.name)}’s turn`}</h1><p>${finished ? "Keep the rivalry going. There’s always another round." : `Round ${round} of 13`}</p></div><div class="flex wrap"><button class="btn small" data-action="setup" data-mode="${g.mode}">New game</button>${room ? '<button class="btn small" data-action="invite">Copy invite</button>' : ""}<button class="btn small quiet" data-action="rules">How to play</button>${!room && !finished ? `<button class="btn small quiet" data-action="undo" ${!g.history.length ? "disabled" : ""}>Undo score</button>` : ""}</div></div>
   ${finished ? `<div class="winner flex between wrap"><div><div class="eyebrow" style="margin-bottom:8px">${g.players.length === 1 ? "Practice makes progress" : winners.length > 1 ? "Too close to call" : "The table has a winner"}</div><h2>${esc(winners.map((p) => p.name).join(" & "))} · ${best} points</h2><p class="muted" style="margin-bottom:0">${winners.length > 1 ? "A shared victory. Settle it in the rematch?" : "Good rolls, bold choices, one for the history books."}</p></div><div class="flex wrap"><button class="btn" data-action="export-game">Export result</button>${!room || room.host === user?.id ? '<button class="btn primary" data-action="rematch">Play a rematch</button>' : "<small>Waiting for the host’s rematch.</small>"}</div></div>` : ""}
   <div class="game-layout ${g.mode}">${scorecard(g, { wide: boardMedia.matches, canPlay })}
   <aside class="turn-card ${g.mode === "physical" ? "physical-note" : ""}"><div class="eyebrow" style="margin-bottom:8px">${finished ? "In the books" : canPlay ? "The floor is yours" : "Across the table"}</div><h2>${esc(finished ? "Nice playing." : p.name)}</h2><small>${finished ? "Your result is saved in history." : canPlay ? "Take a breath. Trust the dice." : "Waiting for their next move…"}</small>
-  ${g.mode === "virtual" && !finished ? `<div class="dice-tray" id="dice-tray">${g.dice.map((n, i) => die(n, `class="die ${g.held[i] ? "held" : ""}" data-action="hold" data-index="${i}" aria-label="Die ${i + 1}: ${g.rolls ? n : "not rolled"}${g.held[i] ? ", kept" : ""}" aria-pressed="${g.held[i]}" ${!canPlay || !g.rolls ? "disabled" : ""}`)).join("")}</div><div class="roll-count" aria-label="${g.rolls} of 3 rolls used">${[1, 2, 3].map((i) => `<i class="${g.rolls >= i ? "used" : ""}"></i>`).join("")}</div><button class="btn primary full" data-action="roll" ${g.rolls >= 3 || !canPlay ? "disabled" : ""}>${g.rolls === 0 ? "Roll the dice" : g.rolls === 3 ? "Choose a category" : `Roll again · ${3 - g.rolls} left`}</button><p class="turn-note">${g.rolls ? "Tap dice to keep them. Choose any available score when you’re ready." : "Your first roll is waiting. Then keep your favorites and roll up to two more times."}</p>${jokerInfo(g, p).repeat ? `<p class="accent small">Another Yahtzee! ${jokerInfo(g, p).bonus ? "+100 bonus. " : ""}${jokerInfo(g, p).force ? "Score the matching upper category." : "Joker scoring is available."}</p>` : ""}` : !finished ? `<div class="dice-tray" aria-hidden="true">${die(5, 'tabindex="-1" disabled')}${die(2, 'tabindex="-1" disabled')}</div><p class="turn-note">Roll your own dice, then tap an open category in your column. We’ll take care of the math.</p>` : '<p class="turn-note">Your scorecard, your rivals, your story. Find this round in your history any time.</p>'}
-  ${room ? `<div class="connection ${connection ? "error" : ""}" role="status">${esc(connection || "Everyone’s at the same table.")}</div>` : "<small>Saved on this device as you play.</small>"}<div class="rule-note">${room ? "Every player controls their own turns. Virtual dice are rolled by the server." : "Real dice or virtual dice: the same classic 13-category game. Local players keep their own history on this device."}</div></aside></div>`;
+  ${g.mode === "virtual" && !finished ? `<div class="dice-tray" id="dice-tray" aria-busy="${holdQueue.length > 0}">${g.dice.map((n, i) => die(n, `class="die ${g.held[i] ? "held" : ""}" data-action="hold" data-index="${i}" aria-label="Die ${i + 1}: ${g.rolls ? n : "not rolled"}${g.held[i] ? ", kept" : ""}" aria-pressed="${g.held[i]}" ${!canPlay || !g.rolls ? "disabled" : ""}`)).join("")}</div><div class="roll-count" aria-label="${g.rolls} of 3 rolls used">${[1, 2, 3].map((i) => `<i class="${g.rolls >= i ? "used" : ""}"></i>`).join("")}</div><button class="btn primary full" data-action="roll" ${g.rolls >= 3 || !canPlay ? "disabled" : ""}>${g.rolls === 0 ? "Roll the dice" : g.rolls === 3 ? "Choose a category" : `Roll again · ${3 - g.rolls} left`}</button>${jokerInfo(g, p).repeat ? `<p class="accent small">Another Yahtzee! ${jokerInfo(g, p).bonus ? "+100 bonus. " : ""}${jokerInfo(g, p).force ? "Score the matching upper category." : "Joker scoring is available."}</p>` : ""}` : !finished ? `<div class="dice-tray" aria-hidden="true">${die(5, 'tabindex="-1" disabled')}${die(2, 'tabindex="-1" disabled')}</div>` : '<p class="turn-note">Your scorecard, your rivals, your story. Find this round in your history any time.</p>'}
+  ${room ? `<div class="connection error" role="status" ${connection ? "" : "hidden"}>${esc(connection)}</div>` : ""}</aside></div>`;
 }
 function exitRoom(message) {
+  holdQueue = [];
   room = null;
   connection = "";
   history.replaceState(null, "", "/#home");
@@ -422,6 +441,10 @@ function archive(g) {
 async function move(action) {
   if (busy) return;
   busy = true;
+  if (holdFlight && !(await holdFlight)) {
+    busy = false;
+    return;
+  }
   const rolling = action.type === "roll";
   const indices = rolling
     ? game().held.flatMap((held, i) => (held ? [] : [i]))
@@ -467,19 +490,109 @@ async function move(action) {
     diceAnimation = null;
     render();
     notify(error.message);
+    busy = false;
     if (room) await poll();
   } finally {
     animation?.cancel();
-    diceAnimation = null;
+    if (diceAnimation === animation) diceAnimation = null;
     busy = false;
   }
 }
+function chooseDie(index) {
+  if (!room) return move({ type: "hold", index });
+  const g = game();
+  if (busy || !g.rolls || g.players[g.turn].id !== user?.id) return;
+  holdQueue.push({
+    index,
+    held: !g.held[index],
+    gameId: g.id,
+    turn: g.turn,
+    rolls: g.rolls,
+    rollId: g.lastRoll?.id,
+  });
+  renderKeeps();
+  if (!holdFlight) holdFlight = flushHolds();
+  return holdFlight;
+}
+function renderKeeps() {
+  if (page !== "play") return;
+  const g = game();
+  const tray = $("#dice-tray");
+  tray?.setAttribute("aria-busy", String(holdQueue.length > 0));
+  tray?.querySelectorAll('[data-action="hold"]').forEach((node) => {
+    const i = Number(node.dataset.index);
+    node.classList.toggle("held", g.held[i]);
+    node.setAttribute("aria-pressed", String(g.held[i]));
+    node.setAttribute(
+      "aria-label",
+      `Die ${i + 1}: ${g.dice[i]}${g.held[i] ? ", kept" : ""}`,
+    );
+  });
+  const status = $(".connection");
+  if (status && !connection) status.hidden = true;
+}
+async function flushHolds() {
+  const code = room.code;
+  try {
+    while (holdQueue.length && room?.code === code) {
+      const choice = holdQueue[0];
+      if (!sameRoll(room.game, choice))
+        throw Error("The turn changed. Choose dice again on your next roll.");
+      let next;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          next = await api(`/rooms/${code}/action`, "POST", {
+            version: room.version,
+            action: { type: "hold", index: choice.index, held: choice.held },
+          });
+          break;
+        } catch (error) {
+          if (error.status !== 409 || attempt) throw error;
+          const latest = await api(`/rooms/${code}`);
+          if (room?.code !== code) return false;
+          if (latest.version >= room.version) room = latest;
+          if (!sameRoll(room.game, choice))
+            throw Error(
+              "The turn changed. Choose dice again on your next roll.",
+            );
+        }
+      }
+      if (room?.code !== code) return false;
+      if (next.version >= room.version) room = next;
+      if (holdQueue[0] === choice) holdQueue.shift();
+      connection = "";
+      renderKeeps();
+    }
+    return true;
+  } catch (error) {
+    holdQueue = [];
+    if (room?.code === code) {
+      try {
+        const latest = await api(`/rooms/${code}`);
+        if (room?.code === code && latest.version >= room.version)
+          room = latest;
+      } catch {}
+      render();
+      notify(error.message);
+    }
+    return false;
+  } finally {
+    holdFlight = null;
+  }
+}
 async function poll() {
-  if (!room || document.hidden) return;
+  if (!room || document.hidden || busy || holdFlight || polling) return;
+  polling = true;
   const code = room.code;
   try {
     const next = await api(`/rooms/${code}`);
-    if (busy || !room || room.code !== code || next.version < room.version)
+    if (
+      busy ||
+      holdFlight ||
+      !room ||
+      room.code !== code ||
+      next.version < room.version
+    )
       return;
     if (next.game.status === "closed") {
       exitRoom(
@@ -488,29 +601,29 @@ async function poll() {
       return;
     }
     const changed = next.version !== room.version || connection;
+    if (!changed) return;
     const rolling = page === "play" && newRoomRoll(room.game, next.game);
     const indices = rolling
       ? next.game.lastRoll.indices.filter((i) => !next.game.held[i])
       : [];
-    if (rolling) {
-      busy = true;
-      diceAnimation = startDiceRoll(indices);
-      try {
-        await diceAnimation.finish();
-      } finally {
-        diceAnimation?.cancel();
-        diceAnimation = null;
-        busy = false;
-      }
-      if (!room || room.code !== code) return;
-    }
+    diceAnimation?.cancel();
+    diceAnimation = null;
     room = next;
     connection = "";
     if (changed) {
       if (game().status === "finished") archive(game());
       if (page === "play") {
         render();
-        if (rolling) settleDice(indices);
+        if (rolling) {
+          const animation = startDiceRoll(indices);
+          diceAnimation = animation;
+          animation.finish().then(() => {
+            if (diceAnimation !== animation) return;
+            diceAnimation = null;
+            render();
+            settleDice(indices);
+          });
+        }
       }
     }
   } catch (error) {
@@ -526,9 +639,12 @@ async function poll() {
       const node = $(".connection");
       if (node) {
         node.textContent = connection;
+        node.hidden = false;
         node.classList.add("error");
       }
     }
+  } finally {
+    polling = false;
   }
 }
 function requireProfile(fn) {
@@ -792,7 +908,7 @@ document.addEventListener("click", async (event) => {
   if (!b || b.disabled) return;
   const action = b.dataset.action;
   if (
-    busy &&
+    (busy || diceAnimation) &&
     [
       "roll",
       "hold",
@@ -843,8 +959,7 @@ document.addEventListener("click", async (event) => {
   if (action === "resume") return go("play");
   if (action === "undo") return move({ type: "undo" });
   if (action === "roll") return move({ type: "roll" });
-  if (action === "hold")
-    return move({ type: "hold", index: Number(b.dataset.index) });
+  if (action === "hold") return chooseDie(Number(b.dataset.index));
   if (action === "score") return scoreDialog(b.dataset.key);
   if (action === "confirm-score") {
     closeDialog();
@@ -1201,5 +1316,9 @@ async function boot() {
 }
 setInterval(() => {
   if (!busy) poll();
-}, 2000);
+}, 800);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) poll();
+});
+window.addEventListener("focus", () => poll());
 sessionBoot = boot();

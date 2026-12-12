@@ -399,6 +399,27 @@ select:focus-visible {
   box-shadow: 0 5px 0 #d5a74250;
   transform: translateY(-5px);
 }
+.dice-tray .die:disabled {
+  opacity: 1;
+}
+.dice-tray .die.held::after {
+  content: "Kept";
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+.dice-tray {
+  padding-bottom: 26px;
+}
+.connection[hidden] {
+  display: none;
+}
 .roll-count {
   grid-column: 2;
   margin: 4px 0 9px;
@@ -996,7 +1017,7 @@ select {
   .dice-tray {
     grid-column: 1;
     grid-row: auto;
-    padding: 18px 10px;
+    padding: 18px 10px 26px;
     gap: 12px;
   }
   .dice-tray .die {

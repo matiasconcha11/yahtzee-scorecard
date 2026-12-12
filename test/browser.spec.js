@@ -391,3 +391,140 @@ test("room observers see rolls and failed rolls restore controls", async ({
     "Die 1: not rolled",
   );
 });
+
+test("two players sync quick keeps, releases and rerolls despite latency and conflicts", async ({
+  browser,
+}) => {
+  const { createGame, applyAction } = await import("../src/engine.js");
+  const profiles = [
+    { id: "a", name: "Ada", color: "#d63c2f" },
+    { id: "b", name: "Ben", color: "#2f6fdb" },
+  ];
+  let room = {
+    code: "ABCDEFGH",
+    host: "a",
+    version: 1,
+    game: createGame(profiles, "virtual"),
+  };
+  let conflict = true,
+    failHold = false;
+  const contexts = await Promise.all(
+    profiles.map(() =>
+      browser.newContext({ viewport: { width: 390, height: 844 } }),
+    ),
+  );
+  try {
+    const pages = await Promise.all(contexts.map((c) => c.newPage()));
+    for (const [i, p] of pages.entries()) {
+      await p.route("**/api/**", async (route) => {
+        const request = route.request(),
+          path = new URL(request.url()).pathname;
+        if (path === "/api/me")
+          return route.fulfill({
+            json: { authenticated: true, profile: profiles[i] },
+          });
+        if (path === "/api/history")
+          return route.fulfill({ json: { games: [] } });
+        if (path.endsWith("/action")) {
+          const body = request.postDataJSON();
+          await new Promise((resolve) => setTimeout(resolve, 180));
+          if (body.action.type === "hold" && failHold)
+            return route.fulfill({
+              status: 503,
+              json: { error: "Selection could not be saved." },
+            });
+          if (body.action.type === "hold" && conflict) {
+            conflict = false;
+            room = { ...room, version: room.version + 1 };
+            return route.fulfill({
+              status: 409,
+              json: { error: "The table changed." },
+            });
+          }
+          if (body.version !== room.version)
+            return route.fulfill({
+              status: 409,
+              json: { error: "The table changed." },
+            });
+          expect(room.game.players[room.game.turn].id).toBe(profiles[i].id);
+          room = {
+            ...room,
+            version: room.version + 1,
+            game: applyAction(room.game, body.action, { random: () => 4 }),
+          };
+        }
+        await route.fulfill({ json: structuredClone(room) });
+      });
+      await p.goto("/?room=ABCDEFGH");
+      await expect(
+        p.getByRole("heading", { name: "Ada’s turn" }),
+      ).toBeVisible();
+    }
+    const [a, b] = pages;
+    await a.getByRole("button", { name: "Roll the dice", exact: true }).click();
+    await expect(b.locator(".is-tumbling")).toHaveCount(5);
+    await expect(a.locator(".is-tumbling")).toHaveCount(0);
+    await a.evaluate(() => {
+      for (const index of [0, 1, 2, 0])
+        document
+          .querySelector(`[data-action="hold"][data-index="${index}"]`)
+          .click();
+    });
+    await expect(
+      a.locator('[data-action="hold"][aria-pressed="true"]'),
+    ).toHaveCount(2);
+    await a.getByRole("button", { name: "Roll again · 2 left" }).click();
+    await expect(a.locator(".is-tumbling")).toHaveCount(3);
+    expect(room.game.held).toEqual([false, true, true, false, false]);
+    await expect(
+      b.locator('[data-action="hold"][aria-pressed="true"]'),
+    ).toHaveCount(2);
+    await expect(b.locator(".is-tumbling")).toHaveCount(0);
+    for (const p of pages) {
+      await expect(p.locator('[data-action="hold"]').nth(1)).toHaveAttribute(
+        "aria-label",
+        "Die 2: 4, kept",
+      );
+      await expect(p.getByText("Round 1 of 13", { exact: true })).toBeVisible();
+      await expect(
+        p.getByText("Everyone’s at the same table.", { exact: true }),
+      ).toHaveCount(0);
+      await expect(p.locator(".turn-note")).toHaveCount(0);
+      await expect(p.getByText(/players at the table/)).toHaveCount(0);
+    }
+    await expect(a.locator(".is-tumbling")).toHaveCount(0);
+    await a.locator('[data-action="hold"]').nth(1).click();
+    await expect(b.locator('[data-action="hold"]').nth(1)).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await expect(b.locator('[data-action="hold"]').nth(2)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(b.locator('[data-action="hold"]').nth(2)).toHaveCSS(
+      "opacity",
+      "1",
+    );
+    await b.screenshot({ path: "/tmp/yahtzee-rival-keeps-phone.png" });
+    failHold = true;
+    await a.locator('[data-action="hold"]').nth(3).click();
+    await expect(a.locator('[data-action="hold"]').nth(3)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(
+      a.getByText("Selection could not be saved.", { exact: true }),
+    ).toBeVisible();
+    await expect(a.locator('[data-action="hold"]').nth(3)).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await a.reload();
+    await expect(
+      a.locator('[data-action="hold"][aria-pressed="true"]'),
+    ).toHaveCount(1);
+  } finally {
+    await Promise.all(contexts.map((c) => c.close()));
+  }
+});

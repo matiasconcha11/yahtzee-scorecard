@@ -99,6 +99,78 @@ test("Neon accounts can play a complete room game and recover history after sign
     await expect(a.locator("#account-form")).toHaveCount(0, { timeout: 15000 });
     await a.getByRole("button", { name: "History", exact: true }).click();
     await expect(a.locator(".match")).toHaveCount(1);
+    await a.getByRole("button", { name: "Play", exact: true }).click();
+    await a.getByRole("button", { name: "Create a room", exact: true }).click();
+    await a.getByRole("button", { name: "Create room", exact: true }).click();
+    const virtualCode = await a.locator(".lobby-code").innerText();
+    await b.goto(`/?room=${virtualCode}`);
+    await expect(b.locator(".lobby-code")).toHaveText(virtualCode);
+    await expect(a.getByRole("button", { name: "Start the game" })).toBeEnabled(
+      { timeout: 10000 },
+    );
+    await a.getByRole("button", { name: "Start the game" }).click();
+    await expect(
+      a.getByRole("button", { name: "Roll the dice", exact: true }),
+    ).toBeEnabled();
+    await a.getByRole("button", { name: "Roll the dice", exact: true }).click();
+    await expect(a.locator(".is-tumbling")).toHaveCount(0);
+    const initialDice = (
+      await (await a.request.get(origin + "/api/rooms/" + virtualCode)).json()
+    ).game.dice;
+    await a.evaluate(() => {
+      for (const index of [0, 1, 2, 0])
+        document
+          .querySelector(`[data-action="hold"][data-index="${index}"]`)
+          .click();
+    });
+    await expect(
+      a.locator('[data-action="hold"][aria-pressed="true"]'),
+    ).toHaveCount(2);
+    await a.getByRole("button", { name: "Roll again · 2 left" }).click();
+    await expect(
+      a.getByRole("button", { name: "Roll again · 1 left" }),
+    ).toBeEnabled({ timeout: 15000 });
+    await expect(
+      b.locator('[data-action="hold"][aria-pressed="true"]'),
+    ).toHaveCount(2, { timeout: 10000 });
+    for (const index of [1, 2]) {
+      await expect(
+        b.locator('[data-action="hold"]').nth(index),
+      ).toHaveAttribute(
+        "aria-label",
+        `Die ${index + 1}: ${initialDice[index]}, kept`,
+      );
+    }
+    await a.locator('[data-action="hold"]').nth(1).click();
+    await expect(b.locator('[data-action="hold"]').nth(1)).toHaveAttribute(
+      "aria-pressed",
+      "false",
+      { timeout: 10000 },
+    );
+    await expect(b.locator('[data-action="hold"]').nth(2)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await a.locator('[data-action="score"][data-key="chance"]').first().click();
+    await expect(
+      b.getByRole("heading", { name: "Player 2’s turn" }),
+    ).toBeVisible({ timeout: 10000 });
+    await b.getByRole("button", { name: "Roll the dice", exact: true }).click();
+    await expect(
+      b.getByRole("button", { name: "Roll again · 2 left" }),
+    ).toBeEnabled({ timeout: 15000 });
+    await b.locator('[data-action="hold"]').first().click();
+    await expect(a.locator('[data-action="hold"]').first()).toHaveAttribute(
+      "aria-pressed",
+      "true",
+      { timeout: 10000 },
+    );
+    await a.reload();
+    await expect(a.locator('[data-action="hold"]').first()).toHaveAttribute(
+      "aria-pressed",
+      "true",
+      { timeout: 10000 },
+    );
   } finally {
     await Promise.all(contexts.map((c) => c.close()));
   }

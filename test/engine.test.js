@@ -32,6 +32,12 @@ test("roll limits, held dice, turn changes and undo preserve the roll", () => {
   assert.deepEqual(g.lastRoll.indices, [0, 1, 2, 3, 4]);
   const firstRollId = g.lastRoll.id;
   g = applyAction(g, { type: "hold", index: 0 });
+  g = applyAction(g, { type: "hold", index: 0, held: true });
+  assert.equal(g.held[0], true);
+  assert.throws(
+    () => applyAction(g, { type: "hold", index: 1, held: "true" }),
+    /whether/,
+  );
   g = applyAction(g, { type: "roll" }, { random: () => 1 });
   assert.notEqual(g.lastRoll.id, firstRollId);
   assert.deepEqual(g.lastRoll.indices, [1, 2, 3, 4]);

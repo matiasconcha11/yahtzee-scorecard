@@ -152,7 +152,9 @@ export function applyAction(
       action.index > 4
     )
       throw Error("Roll first, then choose dice to keep.");
-    g.held[action.index] = !g.held[action.index];
+    if (action.held !== undefined && typeof action.held !== "boolean")
+      throw Error("Choose whether to keep this die.");
+    g.held[action.index] = action.held ?? !g.held[action.index];
     return g;
   }
   if (action.type !== "score") throw Error("Unknown move.");
