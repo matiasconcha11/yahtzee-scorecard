@@ -19,6 +19,7 @@ import { restoreLocalPlayers } from "./roster.js";
 import { accountPanel } from "./account-ui.js";
 import { startDiceRoll, settleDice, newRoomRoll } from "./dice-animation.js";
 import { scorecard, PLAYER_COLORS, dieIcon } from "./scoreboard.js";
+import { roomTag, isKeepUpdate, roomPollDelay } from "./room-sync.js";
 const boardMedia = matchMedia("(min-width:1040px)");
 boardMedia.addEventListener("change", () => render());
 const $ = (s) => document.querySelector(s),
@@ -72,6 +73,8 @@ let user = null,
   page = location.hash.slice(1) || "home",
   busy = false,
   polling = false,
+  pollTimer,
+  pollFailures = 0,
   holdQueue = [],
   holdFlight = null,
   diceAnimation = null,
@@ -148,13 +151,18 @@ function notify(text) {
     4500,
   );
 }
-async function api(path, method = "GET", body) {
+async function api(path, method = "GET", body, extraHeaders = {}) {
   const r = await fetch("/api" + path, {
     method,
-    headers: body ? { "Content-Type": "application/json" } : {},
+    headers: {
+      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...extraHeaders,
+    },
+    cache: "no-store",
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(15000),
   });
+  if (r.status === 304) return null;
   const result = await r.json();
   if (!r.ok)
     throw Object.assign(
@@ -175,6 +183,7 @@ function go(next) {
   page = next;
   location.hash = next;
   render();
+  schedulePoll();
   window.scrollTo({ top: 0, behavior: "instant" });
 }
 function avatar(p, size = "") {
@@ -496,6 +505,7 @@ async function move(action) {
     animation?.cancel();
     if (diceAnimation === animation) diceAnimation = null;
     busy = false;
+    schedulePoll(action.type === "score" ? 0 : undefined);
   }
 }
 function chooseDie(index) {
@@ -536,14 +546,17 @@ async function flushHolds() {
   try {
     while (holdQueue.length && room?.code === code) {
       const choice = holdQueue[0];
+      const batch = holdQueue.slice();
       if (!sameRoll(room.game, choice))
         throw Error("The turn changed. Choose dice again on your next roll.");
       let next;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
+          const held = [...room.game.held];
+          for (const pending of batch) held[pending.index] = pending.held;
           next = await api(`/rooms/${code}/action`, "POST", {
             version: room.version,
-            action: { type: "hold", index: choice.index, held: choice.held },
+            action: { type: "keep", held },
           });
           break;
         } catch (error) {
@@ -559,7 +572,7 @@ async function flushHolds() {
       }
       if (room?.code !== code) return false;
       if (next.version >= room.version) room = next;
-      if (holdQueue[0] === choice) holdQueue.shift();
+      if (holdQueue[0] === choice) holdQueue.splice(0, batch.length);
       connection = "";
       renderKeeps();
     }
@@ -581,11 +594,26 @@ async function flushHolds() {
   }
 }
 async function poll() {
-  if (!room || document.hidden || busy || holdFlight || polling) return;
+  if (!room || document.hidden) return;
+  if (busy || holdFlight || polling) {
+    schedulePoll(250);
+    return;
+  }
   polling = true;
   const code = room.code;
   try {
-    const next = await api(`/rooms/${code}`);
+    const next = await api(`/rooms/${code}`, "GET", undefined, {
+      "If-None-Match": roomTag(room),
+    });
+    pollFailures = 0;
+    if (!next) {
+      if (room?.code === code && connection) {
+        connection = "";
+        const node = $(".connection");
+        if (node) node.hidden = true;
+      }
+      return;
+    }
     if (
       busy ||
       holdFlight ||
@@ -603,6 +631,7 @@ async function poll() {
     const changed = next.version !== room.version || connection;
     if (!changed) return;
     const rolling = page === "play" && newRoomRoll(room.game, next.game);
+    const keepsOnly = !connection && !diceAnimation && isKeepUpdate(room, next);
     const indices = rolling
       ? next.game.lastRoll.indices.filter((i) => !next.game.held[i])
       : [];
@@ -613,7 +642,8 @@ async function poll() {
     if (changed) {
       if (game().status === "finished") archive(game());
       if (page === "play") {
-        render();
+        if (keepsOnly) renderKeeps();
+        else render();
         if (rolling) {
           const animation = startDiceRoll(indices);
           diceAnimation = animation;
@@ -635,6 +665,7 @@ async function poll() {
       return;
     }
     connection = error.message;
+    pollFailures++;
     if (page === "play") {
       const node = $(".connection");
       if (node) {
@@ -645,7 +676,17 @@ async function poll() {
     }
   } finally {
     polling = false;
+    schedulePoll();
   }
+}
+function schedulePoll(delay) {
+  clearTimeout(pollTimer);
+  if (!room || document.hidden) return;
+  pollTimer = setTimeout(
+    poll,
+    delay ??
+      roomPollDelay({ room, userId: user?.id, page, failures: pollFailures }),
+  );
 }
 function requireProfile(fn) {
   if (user) return fn();
@@ -1263,12 +1304,14 @@ document.addEventListener("submit", async (e) => {
 window.addEventListener("hashchange", () => {
   page = location.hash.slice(1) || "home";
   render();
+  schedulePoll(0);
 });
 window.addEventListener("online", () => {
   sync();
   poll();
 });
 document.addEventListener("visibilitychange", () => {
+  clearTimeout(pollTimer);
   if (!document.hidden) {
     poll();
     if (user) sync();
@@ -1316,11 +1359,5 @@ async function boot() {
     sessionReady = true;
   }
 }
-setInterval(() => {
-  if (!busy) poll();
-}, 800);
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) poll();
-});
 window.addEventListener("focus", () => poll());
 sessionBoot = boot();

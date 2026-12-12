@@ -124,7 +124,7 @@ export function applyAction(
   action,
   { random = randomDie, allowUndo = true } = {},
 ) {
-  const g = copy(input),
+  const g = copy(allowUndo ? input : { ...input, history: [] }),
     p = g.players[g.turn];
   if (g.status !== "playing") throw Error("This game is not in progress.");
   if (action.type === "undo") {
@@ -141,6 +141,18 @@ export function applyAction(
     };
     g.dice = g.dice.map((d, i) => (g.held[i] ? d : random()));
     g.rolls++;
+    return g;
+  }
+  if (action.type === "keep") {
+    if (
+      g.mode !== "virtual" ||
+      !g.rolls ||
+      !Array.isArray(action.held) ||
+      action.held.length !== 5 ||
+      action.held.some((held) => typeof held !== "boolean")
+    )
+      throw Error("Roll first, then choose five dice to keep or release.");
+    g.held = [...action.held];
     return g;
   }
   if (action.type === "hold") {
@@ -186,8 +198,10 @@ export function applyAction(
       bonus = 100;
     }
   }
-  const { history, ...snapshot } = copy(input);
-  g.history.push(snapshot);
+  if (allowUndo) {
+    const { history, ...snapshot } = copy(input);
+    g.history.push(snapshot);
+  }
   p.scores[action.key] = value;
   p.bonus += bonus;
   g.rolls = 0;

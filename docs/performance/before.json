@@ -1,0 +1,110 @@
+{
+  "at": "2026-12-12T06:08:36.372Z",
+  "baseURL": "https://yahtzee-scorecard-phi.vercel.app",
+  "navigation": {
+    "ttfbMs": 57,
+    "domContentLoadedMs": 659,
+    "resources": [
+      {
+        "path": "/classic.css",
+        "bytes": 6101,
+        "durationMs": 198
+      },
+      {
+        "path": "/style.css",
+        "bytes": 5972,
+        "durationMs": 207
+      },
+      {
+        "path": "/app.js",
+        "bytes": 21967,
+        "durationMs": 208
+      },
+      {
+        "path": "/api/me",
+        "bytes": 99,
+        "durationMs": 208
+      },
+      {
+        "path": "/icon.svg",
+        "bytes": 398,
+        "durationMs": 190
+      }
+    ]
+  },
+  "roomReads": [
+    {
+      "conditional": false,
+      "status": 200,
+      "bytes": 431,
+      "ms": 238
+    },
+    {
+      "conditional": false,
+      "status": 200,
+      "bytes": 431,
+      "ms": 202
+    },
+    {
+      "conditional": false,
+      "status": 200,
+      "bytes": 431,
+      "ms": 209
+    },
+    {
+      "conditional": false,
+      "status": 200,
+      "bytes": 431,
+      "ms": 208
+    },
+    {
+      "conditional": false,
+      "status": 200,
+      "bytes": 431,
+      "ms": 212
+    },
+    {
+      "conditional": false,
+      "status": 200,
+      "bytes": 431,
+      "ms": 210
+    },
+    {
+      "conditional": true,
+      "status": 200,
+      "bytes": 431,
+      "ms": 206
+    },
+    {
+      "conditional": true,
+      "status": 200,
+      "bytes": 431,
+      "ms": 206
+    },
+    {
+      "conditional": true,
+      "status": 200,
+      "bytes": 431,
+      "ms": 200
+    },
+    {
+      "conditional": true,
+      "status": 200,
+      "bytes": 431,
+      "ms": 208
+    },
+    {
+      "conditional": true,
+      "status": 200,
+      "bytes": 431,
+      "ms": 212
+    },
+    {
+      "conditional": true,
+      "status": 200,
+      "bytes": 431,
+      "ms": 200
+    }
+  ],
+  "eightPlayerFinishedStateBytes": 121115
+}

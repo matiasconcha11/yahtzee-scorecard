@@ -25,6 +25,25 @@ test("all combinations and tricky straights", () => {
   assert.equal(scoreDice([4, 4, 4, 2, 1], "four"), 0);
   assert.equal(scoreDice([6, 6, 6, 6, 6], "yahtzee"), 50);
 });
+test("online games discard legacy undo snapshots and stay compact through eight players", () => {
+  let g = createGame(
+    Array.from({ length: 8 }, (_, i) => ({
+      id: String(i),
+      name: `Player ${i}`,
+    })),
+  );
+  g.history = [{ old: "snapshot" }];
+  for (const [key] of CATEGORIES)
+    for (let i = 0; i < 8; i++)
+      g = applyAction(
+        g,
+        { type: "score", key, value: 0 },
+        { allowUndo: false },
+      );
+  assert.equal(g.status, "finished");
+  assert.deepEqual(g.history, []);
+  assert.ok(JSON.stringify(g).length < 3000);
+});
 test("roll limits, held dice, turn changes and undo preserve the roll", () => {
   let g = createGame(players, "virtual");
   assert.throws(() => applyAction(g, { type: "score", key: "ones" }), /Roll/);
@@ -34,6 +53,15 @@ test("roll limits, held dice, turn changes and undo preserve the roll", () => {
   g = applyAction(g, { type: "hold", index: 0 });
   g = applyAction(g, { type: "hold", index: 0, held: true });
   assert.equal(g.held[0], true);
+  assert.throws(
+    () => applyAction(g, { type: "keep", held: [true] }),
+    /five dice/,
+  );
+  const kept = applyAction(g, {
+    type: "keep",
+    held: [true, false, true, false, false],
+  });
+  assert.deepEqual(kept.held, [true, false, true, false, false]);
   assert.throws(
     () => applyAction(g, { type: "hold", index: 1, held: "true" }),
     /whether/,

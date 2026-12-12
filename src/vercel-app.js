@@ -1,4 +1,5 @@
 import worker from "./worker.js";
+import { measureDatabase } from "./server-timing.js";
 const json = (body, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 export function createVercelApp({ database, auth, ready = true }) {
@@ -51,11 +52,18 @@ export function createVercelApp({ database, auth, ready = true }) {
           return json({ error: "Not found" }, 404);
         return auth.proxy(request, path);
       }
+      const started = performance.now();
       const { user, cookies = [] } = await auth.session(request);
+      const authMs = performance.now() - started;
+      const metrics = { queries: 0, databaseMs: 0 };
       if (user?.id) headers.set("oai-authenticated-user-id", user.id);
       const response = await worker.fetch(new Request(request, { headers }), {
-        DB: database,
+        DB: measureDatabase(database, metrics),
       });
+      response.headers.set(
+        "Server-Timing",
+        `auth;dur=${authMs.toFixed(1)}, db;dur=${metrics.databaseMs.toFixed(1)}, db_queries;desc="${metrics.queries}", app;dur=${(performance.now() - started).toFixed(1)}`,
+      );
       for (const cookie of cookies)
         response.headers.append("Set-Cookie", cookie);
       if (url.pathname === "/api/me") {

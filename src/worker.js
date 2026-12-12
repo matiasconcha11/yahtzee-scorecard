@@ -7,6 +7,7 @@ import {
   CATEGORIES,
   total,
 } from "./engine.js";
+import { roomTag } from "./room-sync.js";
 const json = (value, status = 200) =>
   Response.json(value, {
     status,
@@ -45,11 +46,13 @@ async function profile(db, id) {
 }
 async function room(db, code) {
   const r = await db
-    .prepare("SELECT * FROM rooms WHERE code=?")
+    .prepare("SELECT code,host,state,version FROM rooms WHERE code=?")
     .bind(code)
     .first();
   check(r, "Room not found. Check the invite code.", 404);
-  return { ...r, state: JSON.parse(r.state) };
+  const state = JSON.parse(r.state);
+  state.history = [];
+  return { ...r, state };
 }
 async function saveRoom(db, r, state) {
   const result = await db
@@ -104,6 +107,32 @@ export default {
           profile: id ? await profile(env.DB, id) : null,
         });
       check(id, "Sign in to keep a profile and join online rooms.", 401);
+      const roomRead = path.match(/^\/api\/rooms\/([A-Z2-9]{8})$/);
+      if (roomRead && request.method === "GET") {
+        const r = await room(env.DB, roomRead[1]),
+          g = r.state;
+        check(
+          g.players.some((p) => p.id === id),
+          "Join this room to see the table.",
+          403,
+        );
+        const value = {
+          code: r.code,
+          host: r.host,
+          version: r.version,
+          game: g,
+        };
+        if (g.status === "finished") await recordRoom(env.DB, g);
+        const etag = roomTag(value);
+        if (request.headers.get("If-None-Match") === etag)
+          return new Response(null, {
+            status: 304,
+            headers: { ETag: etag, "Cache-Control": "private, no-store" },
+          });
+        const response = json(value);
+        response.headers.set("ETag", etag);
+        return response;
+      }
       if (request.method !== "GET") {
         check(
           request.headers.get("Origin") === url.origin,
@@ -248,20 +277,6 @@ export default {
         const r = await room(env.DB, match[1]),
           action = match[2],
           g = r.state;
-        if (request.method === "GET" && !action) {
-          check(
-            g.players.some((p) => p.id === id),
-            "Join this room to see the table.",
-            403,
-          );
-          if (g.status === "finished") await recordRoom(env.DB, g);
-          return json({
-            code: r.code,
-            host: r.host,
-            version: r.version,
-            game: g,
-          });
-        }
         check(request.method === "POST" && action, "Route not found.", 404);
         if (action === "join") {
           if (g.players.some((p) => p.id === id))
@@ -331,7 +346,7 @@ export default {
           403,
         );
         check(
-          ["roll", "hold", "score"].includes(body.action?.type),
+          ["roll", "hold", "keep", "score"].includes(body.action?.type),
           "That move is not available in online games.",
         );
         return json(

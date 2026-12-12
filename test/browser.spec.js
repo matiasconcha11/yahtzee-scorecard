@@ -406,6 +406,7 @@ test("two players sync quick keeps, releases and rerolls despite latency and con
     version: 1,
     game: createGame(profiles, "virtual"),
   };
+  let keepRequests = 0;
   let conflict = true,
     failHold = false;
   const contexts = await Promise.all(
@@ -428,12 +429,13 @@ test("two players sync quick keeps, releases and rerolls despite latency and con
         if (path.endsWith("/action")) {
           const body = request.postDataJSON();
           await new Promise((resolve) => setTimeout(resolve, 180));
-          if (body.action.type === "hold" && failHold)
+          if (body.action.type === "keep") keepRequests++;
+          if (body.action.type === "keep" && failHold)
             return route.fulfill({
               status: 503,
               json: { error: "Selection could not be saved." },
             });
-          if (body.action.type === "hold" && conflict) {
+          if (body.action.type === "keep" && conflict) {
             conflict = false;
             room = { ...room, version: room.version + 1 };
             return route.fulfill({
@@ -476,6 +478,7 @@ test("two players sync quick keeps, releases and rerolls despite latency and con
     await a.getByRole("button", { name: "Roll again · 2 left" }).click();
     await expect(a.locator(".is-tumbling")).toHaveCount(3);
     expect(room.game.held).toEqual([false, true, true, false, false]);
+    expect(keepRequests).toBe(3); // Two batches plus the simulated conflict retry.
     await expect(
       b.locator('[data-action="hold"][aria-pressed="true"]'),
     ).toHaveCount(2);
@@ -540,4 +543,35 @@ test("two players sync quick keeps, releases and rerolls despite latency and con
   } finally {
     await Promise.all(contexts.map((c) => c.close()));
   }
+});
+
+test("Vercel serves fingerprinted assets from the CDN and keeps the classic page working", async ({
+  page,
+  request,
+}) => {
+  test.skip(!process.env.YAHTZEE_CDN_TEST, "Run against a Vercel deployment");
+  const document = await page.goto("/");
+  expect(document.headers()["content-security-policy"]).toContain(
+    "script-src 'self'",
+  );
+  const appPath = await page
+    .locator('script[type="module"]')
+    .getAttribute("src");
+  expect(appPath).toMatch(/^\/assets\/app\.[a-f0-9]{16}\.js$/);
+  const styles = page.locator('link[rel="stylesheet"][href^="/assets/"]');
+  await expect(styles).toHaveCount(1);
+  for (const path of [appPath, await styles.getAttribute("href")]) {
+    const asset = await request.get(path);
+    expect(asset.status()).toBe(200);
+    expect(asset.headers()["cache-control"]).toContain("immutable");
+    expect(asset.headers()["cache-control"]).toContain("31536000");
+  }
+  const classic = await page.goto("/classic");
+  expect(classic.status()).toBe(200);
+  expect(classic.headers()["content-type"]).toContain("text/html");
+  await expect(page.locator("body")).toContainText("Yahtzee");
+  const roomPage = await request.get("/room/ABCDEFGH");
+  expect(roomPage.status()).toBe(200);
+  expect(await roomPage.text()).toContain(appPath);
+  expect((await request.get("/missing-file.js")).status()).toBe(404);
 });

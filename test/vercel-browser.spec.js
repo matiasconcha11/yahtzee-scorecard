@@ -141,6 +141,8 @@ test("Neon accounts can play a complete room game and recover history after sign
         `Die ${index + 1}: ${initialDice[index]}, kept`,
       );
     }
+    await expect(b.locator(".is-tumbling")).toHaveCount(0);
+    const rivalBoard = await b.locator(".classic-board").elementHandle();
     await a.locator('[data-action="hold"]').nth(1).click();
     await expect(b.locator('[data-action="hold"]').nth(1)).toHaveAttribute(
       "aria-pressed",
@@ -151,6 +153,15 @@ test("Neon accounts can play a complete room game and recover history after sign
       "aria-pressed",
       "true",
     );
+    expect(await rivalBoard.evaluate((node) => node.isConnected)).toBe(true);
+    const snapshot = await a.request.get(origin + "/api/rooms/" + virtualCode);
+    const unchanged = await a.request.get(
+      origin + "/api/rooms/" + virtualCode,
+      { headers: { "If-None-Match": snapshot.headers().etag } },
+    );
+    expect(unchanged.status()).toBe(304);
+    expect((await unchanged.body()).length).toBe(0);
+    expect(unchanged.headers()["server-timing"]).toMatch(/db_queries;desc="1"/);
     await a.locator('[data-action="score"][data-key="chance"]').first().click();
     await expect(
       b.getByRole("heading", { name: "Player 2’s turn" }),

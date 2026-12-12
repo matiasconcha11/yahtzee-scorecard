@@ -91,7 +91,7 @@ The Neon Auth SDK is pinned. Dependency overrides select patched Better Auth and
 
 Deploy through the Sites skill workflow: build and test, push the exact source commit to the registered Site repository, package its Worker and migrations, save a version, and deploy. The GitHub repository remains the source project and is mirrored to the Site source repository for releases. Local Wrangler storage is separate from the hosted D1 database.
 
-Room updates poll every 800 ms while the page is visible, with one request at a time and an immediate refresh when the tab regains focus. Rival keep selections can interrupt a roll animation so newer state stays visible. Your own keep selections appear immediately and save in order; rerolls wait for them to finish. Version conflicts refresh and retry the explicit keep choice only if the same turn and roll are still active. Reopening an invite link restores a member's seat. Real-dice games rely on players entering honest scores and applying physical joker placement; local records are marked separately from room results. There is no public ranked leaderboard.
+Room updates use one request at a time, conditional responses for unchanged rooms, and an immediate refresh when the tab regains focus. Visible spectators poll every 800 ms; the active player polls every 2.5 seconds, lobby members every second, finished tables every 3 seconds, and other pages every 5 seconds. Hidden tabs stop polling, and connection failures back off with jitter. Rival keep selections can interrupt a roll animation so newer state stays visible. Your own keep selections appear immediately and save in ordered batches; rerolls wait for them to finish. Version conflicts refresh and retry the explicit keep choice only if the same turn and roll are still active. Reopening an invite link restores a member's seat. Real-dice games rely on players entering honest scores and applying physical joker placement; local records are marked separately from room results. There is no public ranked leaderboard.
 
 The manifest supports adding the app to a home screen. It does not cache the app for offline launches. Once loaded, local gameplay needs no server; cloud sync and rooms need connectivity. The standalone original `index.html` remains usable offline.
 
@@ -108,3 +108,9 @@ Official project-local skills live in `.agents/skills/neon`, `neon-postgres`, an
 The ignored `.neon` context links the existing project, organization, and `main` branch. It was created with `--no-env-pull`, preserving the Vercel-provided database and AWS environment variables. No `neon.ts` was created and no replacement infrastructure was provisioned.
 
 The production aliases `https://yahtzee-scorecard-phi.vercel.app` and `https://yahtzee-scorecard-matias-conchas-projects.vercel.app` are registered in Neon Auth's trusted-domain allowlist. Add exact trusted origins when introducing a new domain; do not broadly allow all Vercel projects.
+
+## Performance
+
+Vercel serves the HTML, fingerprinted JavaScript, and combined CSS from its CDN. The API runs in `iad1`, beside the existing Neon database. Active room reads use one database query and return an empty 304 response when the authenticated member already has the latest version. Online state excludes undo snapshots; local undo is preserved. `Server-Timing` reports authentication time, database time, query count, and total handler time.
+
+Measurements, tradeoffs, and the repeatable live benchmark are documented in [docs/performance.md](docs/performance.md).

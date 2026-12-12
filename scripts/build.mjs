@@ -8,7 +8,7 @@ const client = await build({
   format: "esm",
   minify: true,
 });
-const assets = {
+export const assets = {
   "/classic.css": [await readFile("public/classic.css", "utf8"), "text/css"],
   "/": [await readFile("public/index.html", "utf8"), "text/html"],
   "/app.js": [client.outputFiles[0].text, "text/javascript"],
