@@ -144,6 +144,10 @@ test("virtual dice: roll, keep, reroll, score and resume", async ({ page }) => {
   await page
     .getByRole("button", { name: "Roll the dice", exact: true })
     .click();
+  await expect(page.locator(".is-tumbling")).toHaveCount(5);
+  await expect(page.locator(".cube-face")).toHaveCount(30);
+  await expect(page.locator('[data-action="roll"]')).toBeDisabled();
+  await expect(page.locator('[data-action="hold"]').first()).toBeDisabled();
   await page.locator('[data-action="hold"]').first().click();
   await expect(page.locator('[data-action="hold"]').first()).toHaveAttribute(
     "aria-pressed",
@@ -154,12 +158,25 @@ test("virtual dice: roll, keep, reroll, score and resume", async ({ page }) => {
     .first()
     .getAttribute("aria-label");
   await page.getByRole("button", { name: "Roll again · 2 left" }).click();
+  await expect(page.locator(".is-tumbling")).toHaveCount(4);
+  await expect(page.locator('[data-action="hold"]').first()).not.toHaveClass(
+    /is-tumbling/,
+  );
   expect(
     await page
       .locator('[data-action="hold"]')
       .first()
       .getAttribute("aria-label"),
   ).toBe(before);
+  await expect(page.locator(".is-tumbling")).toHaveCount(0);
+  const dice = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("yahtzee-club-v1")).game.dice,
+  );
+  for (const [i, face] of dice.entries())
+    await expect(page.locator('[data-action="hold"]').nth(i)).toHaveAttribute(
+      "aria-label",
+      new RegExp(`Die ${i + 1}: ${face}`),
+    );
   await page
     .locator('[data-action="score"][data-key="chance"]')
     .first()
@@ -286,4 +303,91 @@ test("fixtures stay inside phone width; peak table scrolls within its container"
         expect(active.x + active.width).toBeLessThanOrEqual(390);
       }
     }
+});
+
+test("reduced motion reveals dice without tumbling", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Let’s roll", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Start playing", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Roll the dice", exact: true })
+    .click();
+  await expect(page.locator(".rolling-cube")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Roll again · 2 left" }),
+  ).toBeEnabled();
+});
+
+test("room observers see rolls and failed rolls restore controls", async ({
+  page,
+}) => {
+  const { createGame, applyAction } = await import("../src/engine.js");
+  const players = [
+    { id: "host", name: "Host", color: "#d63c2f" },
+    { id: "guest", name: "Guest", color: "#2f6fdb" },
+  ];
+  let room = {
+    code: "ABCDEFGH",
+    host: "host",
+    version: 1,
+    game: createGame(players, "virtual"),
+  };
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/action"))
+      return route.fulfill({
+        status: 503,
+        json: { error: "Connection interrupted. Try again." },
+      });
+    const json =
+      path === "/api/me"
+        ? { authenticated: true, profile: players[1] }
+        : path === "/api/history"
+          ? { games: [] }
+          : room;
+    await route.fulfill({ json });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?room=ABCDEFGH");
+  await expect(
+    page.getByRole("heading", { name: "Host’s turn" }),
+  ).toBeVisible();
+  room = {
+    ...room,
+    version: 2,
+    game: applyAction(room.game, { type: "roll" }, { random: () => 4 }),
+  };
+  await expect(page.locator(".is-tumbling")).toHaveCount(5, { timeout: 8000 });
+  await page.screenshot({ path: "/tmp/yahtzee-dice-rolling-phone.png" });
+  await expect(page.locator(".is-tumbling")).toHaveCount(0);
+  await expect(page.locator('[data-action="hold"]').first()).toHaveAttribute(
+    "aria-label",
+    "Die 1: 4",
+  );
+  await expect(page.locator('[data-action="roll"]')).toBeDisabled();
+  room = {
+    ...room,
+    version: 3,
+    game: applyAction(room.game, { type: "score", key: "chance" }),
+  };
+  await expect(page.getByRole("heading", { name: "Guest’s turn" })).toBeVisible(
+    { timeout: 8000 },
+  );
+  await page
+    .getByRole("button", { name: "Roll the dice", exact: true })
+    .click();
+  await expect(
+    page.getByText("Connection interrupted. Try again.", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".is-tumbling")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Roll the dice", exact: true }),
+  ).toBeEnabled();
+  await expect(page.locator('[data-action="hold"]').first()).toHaveAttribute(
+    "aria-label",
+    "Die 1: not rolled",
+  );
 });

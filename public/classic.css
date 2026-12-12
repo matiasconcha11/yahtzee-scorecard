@@ -1144,4 +1144,110 @@ select {
     max-width: none;
   }
 }
-.classic-board .score-table .score-cell{padding:0;line-height:normal}
+.classic-board .score-table .score-cell {
+  padding: 0;
+  line-height: normal;
+}
+/* Six-sided cubes tumble while the committed roll is being revealed. */
+.dice-tray {
+  perspective: 700px;
+  overflow: visible;
+}
+.dice-tray .die.is-tumbling {
+  position: relative;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  opacity: 1;
+  animation: die-hop 650ms ease-in-out infinite;
+  animation-delay: var(--tumble-delay);
+}
+.rolling-cube {
+  display: block;
+  position: absolute;
+  inset: 1px;
+  transform-style: preserve-3d;
+  animation: cube-tumble var(--tumble-speed) linear infinite;
+  animation-delay: var(--tumble-delay);
+  will-change: transform;
+}
+.cube-face {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border: 1.5px solid #b7c5d9;
+  border-radius: 11px;
+  background: #fff;
+  backface-visibility: hidden;
+  overflow: hidden;
+  box-shadow: inset 0 -3px 0 #dce4f0;
+}
+.dice-tray .cube-face .category-die {
+  width: 100%;
+  height: 100%;
+}
+.cube-front {
+  transform: translateZ(var(--cube-depth));
+}
+.cube-back {
+  transform: rotateY(180deg) translateZ(var(--cube-depth));
+}
+.cube-left {
+  transform: rotateY(-90deg) translateZ(var(--cube-depth));
+  background: #dce6f5;
+}
+.cube-right {
+  transform: rotateY(90deg) translateZ(var(--cube-depth));
+  background: #e7eef8;
+}
+.cube-top {
+  transform: rotateX(90deg) translateZ(var(--cube-depth));
+}
+.cube-bottom {
+  transform: rotateX(-90deg) translateZ(var(--cube-depth));
+  background: #d2dff1;
+}
+.dice-tray .die.just-rolled {
+  animation: die-land 230ms ease-out;
+}
+.dice-tray[aria-busy="true"] {
+  cursor: wait;
+}
+@keyframes cube-tumble {
+  from {
+    transform: rotateX(-25deg) rotateY(0deg) rotateZ(-12deg);
+  }
+  to {
+    transform: rotateX(335deg) rotateY(360deg) rotateZ(12deg);
+  }
+}
+@keyframes die-hop {
+  0%,
+  100% {
+    transform: translateY(-2px) rotate(-5deg);
+  }
+  35% {
+    transform: translateY(-17px) rotate(7deg);
+  }
+  70% {
+    transform: translateY(2px) rotate(-3deg);
+  }
+}
+@keyframes die-land {
+  0% {
+    transform: translateY(-7px) scale(0.95);
+  }
+  60% {
+    transform: translateY(2px) scale(1.04, 0.94);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rolling-cube,
+  .dice-tray .die.is-tumbling,
+  .dice-tray .die.just-rolled {
+    animation: none !important;
+  }
+}

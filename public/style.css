@@ -782,9 +782,6 @@ small,
   color: var(--accent);
   font-size: 0.75rem;
 }
-.rolling .die {
-  animation: shake 0.22s ease-in-out 2;
-}
 .turn-note {
   font-size: 0.875rem;
   line-height: 1.6;

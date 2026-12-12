@@ -29,8 +29,12 @@ test("roll limits, held dice, turn changes and undo preserve the roll", () => {
   let g = createGame(players, "virtual");
   assert.throws(() => applyAction(g, { type: "score", key: "ones" }), /Roll/);
   g = applyAction(g, { type: "roll" }, { random: () => 6 });
+  assert.deepEqual(g.lastRoll.indices, [0, 1, 2, 3, 4]);
+  const firstRollId = g.lastRoll.id;
   g = applyAction(g, { type: "hold", index: 0 });
   g = applyAction(g, { type: "roll" }, { random: () => 1 });
+  assert.notEqual(g.lastRoll.id, firstRollId);
+  assert.deepEqual(g.lastRoll.indices, [1, 2, 3, 4]);
   assert.deepEqual(g.dice, [6, 1, 1, 1, 1]);
   g = applyAction(g, { type: "roll" }, { random: () => 2 });
   assert.throws(() => applyAction(g, { type: "roll" }), /No rolls/);
@@ -38,6 +42,7 @@ test("roll limits, held dice, turn changes and undo preserve the roll", () => {
   assert.equal(scored.players[0].scores.chance, 14);
   assert.equal(scored.turn, 1);
   assert.equal(scored.rolls, 0);
+  assert.equal(scored.lastRoll, null);
   const undone = applyAction(scored, { type: "undo" });
   assert.deepEqual(undone.dice, g.dice);
   assert.equal(undone.rolls, 3);

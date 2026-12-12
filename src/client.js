@@ -17,6 +17,7 @@ import { fixtureData } from "./fixtures.js";
 import { migrateLegacy } from "./legacy.js";
 import { restoreLocalPlayers } from "./roster.js";
 import { accountPanel } from "./account-ui.js";
+import { startDiceRoll, settleDice, newRoomRoll } from "./dice-animation.js";
 import { scorecard, PLAYER_COLORS, dieIcon } from "./scoreboard.js";
 const boardMedia = matchMedia("(min-width:1040px)");
 boardMedia.addEventListener("change", () => render());
@@ -70,6 +71,7 @@ let user = null,
   room = null,
   page = location.hash.slice(1) || "home",
   busy = false,
+  diceAnimation = null,
   connection = "",
   noticeTimer,
   filter = "all",
@@ -150,6 +152,8 @@ async function api(path, method = "GET", body) {
   return result;
 }
 function go(next) {
+  diceAnimation?.cancel();
+  diceAnimation = null;
   page = next;
   location.hash = next;
   render();
@@ -343,6 +347,7 @@ function statsPage() {
   }</section><section class="box"><h2 style="font-weight:500;font-size:1.35rem">Friendly rivalries</h2>${s.rivals.length ? s.rivals.map((r, i) => `<button class="rival rival-button" data-action="rival" data-id="${esc(r.id)}">${avatar({ ...r, color: COLORS[(i + 1) % 8] })}<div class="grow"><strong>${esc(r.name)}</strong><small style="display:block">${r.played} games · ${r.margin >= 0 ? "+" : ""}${Math.round(r.margin / r.played)} avg. margin</small></div><div class="record">${r.wins}–${r.losses}–${r.ties}<small>W · L · D</small></div></button>`).join("") : '<div class="empty"><strong>A worthy rival changes everything.</strong><p>Play with a friend to start your head-to-head record.</p></div>'}</section></div><div class="section-title"><h2>Your lucky spots</h2><label class="screen-reader" for="stats-mode">Stats dice mode</label><select id="stats-mode" style="width:170px"><option value="all">All dice modes</option><option value="physical" ${statsMode === "physical" ? "selected" : ""}>Real dice</option><option value="virtual" ${statsMode === "virtual" ? "selected" : ""}>Virtual dice</option></select></div><div class="lower-grid" style="margin-top:0"><section class="box"><div class="section-title" style="margin-top:0"><h2>Category averages</h2><small>Average · best</small></div>${insight.categories.map((c) => `<div class="category-row"><span>${c.name}</span><div class="category-track"><i style="width:${Math.min(100, (c.average / ({ full: 25, small: 30, large: 40, yahtzee: 50 }[c.key] || 30)) * 100)}%"></i></div><strong>${c.average}<small> / ${c.best}</small></strong></div>`).join("")}<p class="small" style="margin:18px 0 0">${insight.upperBonuses} upper bonuses · ${insight.yahtzees} Yahtzees rolled</p></section><section class="box"><h2 style="font-weight:500;font-size:1.35rem">Little milestones. Big feelings.</h2><div class="milestones">${insight.milestones.map((m) => `<div class="milestone ${m.earned ? "earned" : ""}"><span aria-hidden="true">${m.earned ? "✧" : "◇"}</span><strong>${m.name}</strong><small>${m.description}</small><span class="screen-reader">${m.earned ? "Earned" : "Not yet earned"}</span></div>`).join("")}</div></section></div><p class="small">Wins and draws compare the whole table. Rival records compare you directly with each opponent. Solo practice builds your score stats.</p>`;
 }
 function render() {
+  if (diceAnimation?.tray?.isConnected && page === "play") return;
   const p = me();
   const playing = page === "play" && game()?.status === "playing";
   document.documentElement.style.setProperty(
@@ -417,6 +422,12 @@ function archive(g) {
 async function move(action) {
   if (busy) return;
   busy = true;
+  const rolling = action.type === "roll";
+  const indices = rolling
+    ? game().held.flatMap((held, i) => (held ? [] : [i]))
+    : [];
+  const animation = rolling ? startDiceRoll(indices) : null;
+  diceAnimation = animation;
   try {
     if (room) {
       room = await api(`/rooms/${room.code}/action`, "POST", {
@@ -428,8 +439,11 @@ async function move(action) {
       data.game = applyAction(data.game, action);
       save();
     }
+    await animation?.finish();
+    diceAnimation = null;
     archive(game());
     render();
+    if (rolling) settleDice(indices);
     if (
       action.type === "score" &&
       innerWidth < 801 &&
@@ -441,7 +455,6 @@ async function move(action) {
           ? "instant"
           : "smooth",
       });
-    if (action.type === "roll") $("#dice-tray")?.classList.add("rolling");
     const focus =
       action.type === "hold"
         ? $(`[data-action="hold"][data-index="${action.index}"]`)
@@ -450,9 +463,14 @@ async function move(action) {
           : null;
     focus?.focus({ preventScroll: true });
   } catch (error) {
+    animation?.cancel();
+    diceAnimation = null;
+    render();
     notify(error.message);
     if (room) await poll();
   } finally {
+    animation?.cancel();
+    diceAnimation = null;
     busy = false;
   }
 }
@@ -461,7 +479,8 @@ async function poll() {
   const code = room.code;
   try {
     const next = await api(`/rooms/${code}`);
-    if (!room || room.code !== code || next.version < room.version) return;
+    if (busy || !room || room.code !== code || next.version < room.version)
+      return;
     if (next.game.status === "closed") {
       exitRoom(
         "The host closed this room. Start a fresh table whenever you like.",
@@ -469,11 +488,30 @@ async function poll() {
       return;
     }
     const changed = next.version !== room.version || connection;
+    const rolling = page === "play" && newRoomRoll(room.game, next.game);
+    const indices = rolling
+      ? next.game.lastRoll.indices.filter((i) => !next.game.held[i])
+      : [];
+    if (rolling) {
+      busy = true;
+      diceAnimation = startDiceRoll(indices);
+      try {
+        await diceAnimation.finish();
+      } finally {
+        diceAnimation?.cancel();
+        diceAnimation = null;
+        busy = false;
+      }
+      if (!room || room.code !== code) return;
+    }
     room = next;
     connection = "";
     if (changed) {
       if (game().status === "finished") archive(game());
-      if (page === "play") render();
+      if (page === "play") {
+        render();
+        if (rolling) settleDice(indices);
+      }
     }
   } catch (error) {
     if (!room || room.code !== code) return;
@@ -753,6 +791,22 @@ document.addEventListener("click", async (event) => {
   const b = event.target.closest("[data-action]");
   if (!b || b.disabled) return;
   const action = b.dataset.action;
+  if (
+    busy &&
+    [
+      "roll",
+      "hold",
+      "score",
+      "undo",
+      "setup",
+      "rematch",
+      "start-room",
+      "account-signout",
+      "leave-room",
+      "confirm-remove",
+    ].includes(action)
+  )
+    return;
   if (["online", "profile", "account"].includes(action) && !sessionReady)
     await sessionBoot;
   if (action === "account") return openAccount(b.dataset.mode);

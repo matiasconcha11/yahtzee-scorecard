@@ -53,6 +53,7 @@ export function createGame(players, mode = "physical", status = "playing") {
     dice: [1, 2, 3, 4, 5],
     held: [false, false, false, false, false],
     rolls: 0,
+    lastRoll: null,
     history: [],
     startedAt: new Date().toISOString(),
     finishedAt: null,
@@ -134,6 +135,10 @@ export function applyAction(
   if (action.type === "roll") {
     if (g.mode !== "virtual" || g.rolls >= 3)
       throw Error("No rolls left. Choose a category.");
+    g.lastRoll = {
+      id: crypto.randomUUID(),
+      indices: g.held.flatMap((held, i) => (held ? [] : [i])),
+    };
     g.dice = g.dice.map((d, i) => (g.held[i] ? d : random()));
     g.rolls++;
     return g;
@@ -184,6 +189,7 @@ export function applyAction(
   p.scores[action.key] = value;
   p.bonus += bonus;
   g.rolls = 0;
+  g.lastRoll = null;
   g.held.fill(false);
   if (complete(g)) {
     g.status = "finished";
