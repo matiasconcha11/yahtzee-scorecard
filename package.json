@@ -7,11 +7,25 @@
     "build": "node scripts/build.mjs",
     "dev": "npm run build && wrangler dev --ip 127.0.0.1",
     "test": "node --test test/*.test.js",
-    "db:local": "wrangler d1 migrations apply DB --local"
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "build:vercel": "node scripts/build-vercel.mjs",
+    "db:vercel": "node --env-file-if-exists=.env.local scripts/migrate-postgres.mjs"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@playwright/test": "^1.56.0",
     "esbuild": "^0.25.0",
     "wrangler": "4.171.0"
+  },
+  "dependencies": {
+    "@neondatabase/auth": "0.7.0-beta",
+    "@neondatabase/serverless": "^1.2.2"
+  },
+  "overrides": {
+    "better-auth": "1.7.30",
+    "@better-auth/core": "1.7.30",
+    "@better-auth/oauth-provider": "1.7.30",
+    "@better-auth/drizzle-adapter": "1.7.30",
+    "zod": "4.6.7"
   }
 }

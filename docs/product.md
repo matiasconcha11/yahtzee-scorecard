@@ -11,7 +11,7 @@ The first release supports the full 13-round game in all three settings, up to e
 - December 10 design correction: use the original HTML scorecard as the visual and layout foundation. Restore Fredoka, light surfaces, individual player colors, the horizontal desktop board, and the vertical phone board. Keep new modes, records, and rooms secondary to playing.
 
 - Keep the original scorecard as the classic view and offer same-origin migration of its saved state.
-- Offer local play without sign-in. Use the hosting platform's ChatGPT sign-in for persistent identities and rooms rather than creating a separate credential database.
+- Offer local play without sign-in. Sites uses ChatGPT sign-in; Vercel uses a dedicated Neon database and managed Neon Auth email/password accounts. Keep the two identity namespaces separate.
 - Support physical and virtual dice within online rooms. The dice mode belongs to a table; all players use that mode for the match.
 - Use explicit host-controlled starts and rematches. Invite codes grant discovery; a joined authenticated identity owns its seat.
 - Record shared ties, compare rivals by stable player IDs, and keep solo practice out of multiplayer win counts.
@@ -34,4 +34,4 @@ These are candidate extensions, not shipped features:
 
 The automated suite covers game rules, joker cases, score validation, undo, legacy migration, real D1-backed room authorization and concurrent writes, history visibility, complete matches, rematches, exports, reload persistence, two-browser rooms, and phone layout scenarios.
 
-Local browser identities are test substitutes. Production ChatGPT sign-in requires a real visitor to complete the platform-owned sign-in flow; local tests do not verify that external identity-provider round trip.
+Sites browser identities are test substitutes. The Vercel browser suite also exercises the real Neon signup, session cookies, shared room completion, sign-out/sign-in, and recovered history. Existing Sites identities are not silently reassigned to Neon users.

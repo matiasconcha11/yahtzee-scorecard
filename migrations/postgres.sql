@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS profiles (id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT NOT NULL DEFAULT '#b4f272', created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY, host TEXT NOT NULL, state TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS games (id TEXT PRIMARY KEY, payload TEXT NOT NULL, finished_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS games_finished ON games(finished_at);
+CREATE INDEX IF NOT EXISTS rooms_host_updated ON rooms(host, updated_at);

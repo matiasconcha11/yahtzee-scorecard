@@ -16,6 +16,7 @@ import {
 import { fixtureData } from "./fixtures.js";
 import { migrateLegacy } from "./legacy.js";
 import { restoreLocalPlayers } from "./roster.js";
+import { accountPanel } from "./account-ui.js";
 import { scorecard, PLAYER_COLORS, dieIcon } from "./scoreboard.js";
 const boardMedia = matchMedia("(min-width:1040px)");
 boardMedia.addEventListener("change", () => render());
@@ -60,6 +61,11 @@ if (!data.profiles.length) {
 }
 let user = null,
   authenticated = false,
+  authProvider = "chatgpt",
+  backendReady = true,
+  sessionReady = false,
+  sessionBoot,
+  accountCallback = null,
   cloudGames = [],
   room = null,
   page = location.hash.slice(1) || "home",
@@ -132,7 +138,13 @@ async function api(path, method = "GET", body) {
   const result = await r.json();
   if (!r.ok)
     throw Object.assign(
-      Error(result.error || "The table could not be reached."),
+      Error(
+        (typeof result.error === "string"
+          ? result.error
+          : result.error?.message) ||
+          result.message ||
+          "The table could not be reached.",
+      ),
       { status: r.status },
     );
   return result;
@@ -163,6 +175,7 @@ function closeDialog() {
   d.close();
   d.innerHTML = "";
   profileCallback = null;
+  accountCallback = null;
 }
 function dialog(html) {
   const d = $("#dialog");
@@ -215,6 +228,8 @@ function home() {
 }
 function setup(mode = "physical", online = false) {
   if (online && !user) {
+    if (authProvider === "neon" && !authenticated)
+      return openAccount("sign-up", () => setup(mode, true));
     openProfile(() => setup(mode, true));
     return;
   }
@@ -234,12 +249,22 @@ function playerFields(count, roster = []) {
       `<div class="player-input"><span class="avatar" style="--color:${COLORS[i]}">${i + 1}</span><label class="screen-reader" for="player-${i}">Player ${i + 1} name</label><input id="player-${i}" name="player-${i}" list="known-players" maxlength="32" required value="${esc(i === 0 ? me().name : existing[i]?.name || roster[i]?.name || `Player ${i + 1}`)}" ${i === 0 && user ? "readonly" : ""}></div>`,
   ).join("");
 }
+function openAccount(mode = "sign-in", callback) {
+  if (callback) accountCallback = callback;
+  if (!backendReady) {
+    dialog(
+      "<h2>Online play is getting ready.</h2><p>You can play with real or virtual dice on this device in the meantime.</p>",
+    );
+    return;
+  }
+  dialog(accountPanel(mode, me().name));
+}
 function openProfile(callback) {
   profileCallback = callback;
   const p = me();
   selectedColor = p.color || COLORS[0];
   dialog(
-    `<h2>Who’s rolling?</h2><p>${user ? "Your profile and finished games follow you across devices." : "Choose a name to play on this device. Sign in to save across devices and play in rooms."}</p><form id="profile-form"><label>Your player name<input name="name" required maxlength="32" value="${esc(p.name === "You" ? "" : p.name)}" placeholder="What should we call you?" autocomplete="nickname"></label><label>Your color</label><div class="swatches">${COLORS.map((c) => `<button class="swatch ${c === selectedColor ? "selected" : ""}" style="--color:${c}" data-action="color" data-color="${c}" type="button" aria-label="Choose ${c}" aria-pressed="${c === selectedColor}"></button>`).join("")}</div><div class="error" role="alert"></div><button class="btn primary full" type="submit">${authenticated ? "Save profile" : "Save on this device"}</button></form>${!authenticated ? `<div class="rule-note"><p>Your local scores stay here. A profile adds cloud history and rooms.</p><a class="btn full" href="/signin-with-chatgpt?return_to=${encodeURIComponent(location.pathname + location.search)}" target="_top">Sign in with ChatGPT</a></div>` : `<div class="rule-note"><button class="text-btn" data-action="export" data-format="json">Download all your results</button><br><br><a href="/signout-with-chatgpt?return_to=%2F" target="_top">Sign out</a></div>`}`,
+    `<h2>Who’s rolling?</h2><p>${user ? "Your profile and finished games follow you across devices." : "Choose a name to play on this device. Sign in to save across devices and play in rooms."}</p><form id="profile-form"><label>Your player name<input name="name" required maxlength="32" value="${esc(p.name === "You" ? "" : p.name)}" placeholder="What should we call you?" autocomplete="nickname"></label><label>Your color</label><div class="swatches">${COLORS.map((c) => `<button class="swatch ${c === selectedColor ? "selected" : ""}" style="--color:${c}" data-action="color" data-color="${c}" type="button" aria-label="Choose ${c}" aria-pressed="${c === selectedColor}"></button>`).join("")}</div><div class="error" role="alert"></div><button class="btn primary full" type="submit">${authenticated ? "Save profile" : "Save on this device"}</button></form>${!authenticated ? `<div class="rule-note"><p>Your local scores stay here. A profile adds cloud history and rooms.</p>${authProvider === "neon" ? '<div class="flex wrap"><button class="btn" data-action="account" data-mode="sign-in">Sign in</button><button class="btn primary" data-action="account" data-mode="sign-up">Create account</button></div>' : `<a class="btn full" href="/signin-with-chatgpt?return_to=${encodeURIComponent(location.pathname + location.search)}" target="_top">Sign in with ChatGPT</a>`}</div>` : `<div class="rule-note"><button class="text-btn" data-action="export" data-format="json">Download all your results</button><br><br>${authProvider === "neon" ? '<button class="text-btn" data-action="account-signout">Sign out</button>' : '<a href="/signout-with-chatgpt?return_to=%2F" target="_top">Sign out</a>'}</div>`}`,
   );
   profileCallback = callback;
 }
@@ -470,9 +495,12 @@ async function poll() {
 }
 function requireProfile(fn) {
   if (user) return fn();
+  if (authProvider === "neon" && !authenticated)
+    return openAccount("sign-in", fn);
   openProfile(fn);
 }
 async function join(code) {
+  if (!sessionReady) await sessionBoot;
   code = code.trim().toUpperCase();
   if (!/^[A-Z2-9]{8}$/.test(code)) {
     notify("Enter the eight-character room code.");
@@ -725,6 +753,23 @@ document.addEventListener("click", async (event) => {
   const b = event.target.closest("[data-action]");
   if (!b || b.disabled) return;
   const action = b.dataset.action;
+  if (["online", "profile", "account"].includes(action) && !sessionReady)
+    await sessionBoot;
+  if (action === "account") return openAccount(b.dataset.mode);
+  if (action === "account-signout") {
+    try {
+      await api("/auth/sign-out", "POST", {});
+      user = null;
+      authenticated = false;
+      cloudGames = [];
+      accountCallback = null;
+      closeDialog();
+      exitRoom();
+    } catch (error) {
+      notify(error.message);
+    }
+    return;
+  }
   if (action === "theme") {
     const theme =
       document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -776,7 +821,7 @@ document.addEventListener("click", async (event) => {
   }
   if (action === "privacy")
     return dialog(
-      '<h2>Your game. Your data.</h2><p>Without signing in, your profiles, unfinished game, and results stay in this browser. Clearing browser storage removes them. Export your history to keep a copy.</p><p>When you sign in with ChatGPT, your player name, color, and finished games are stored for your profile. Room participants can see the room’s player names, rolls, and scorecards. Your history is available only to you and the players in those games.</p><p>Local games made before sign-in remain on this device. New games played with your signed-in profile sync when they finish. Room games are saved for every player.</p><button class="btn" data-action="export" data-format="json">Download your results</button>',
+      '<h2>Your game. Your data.</h2><p>Without signing in, your profiles, unfinished game, and results stay in this browser. Clearing browser storage removes them. Export your history to keep a copy.</p><p>When you sign in, your player name, color, and finished games are stored for your profile. Room participants can see the room’s player names, rolls, and scorecards. Your history is available only to you and the players in those games.</p><p>Local games made before sign-in remain on this device. New games played with your signed-in profile sync when they finish. Room games are saved for every player.</p><button class="btn" data-action="export" data-format="json">Download your results</button>',
     );
   if (action === "invite" || action === "copy-code") {
     const text =
@@ -873,13 +918,82 @@ document.addEventListener("change", (e) => {
 document.addEventListener("submit", async (e) => {
   const form = e.target;
   if (
-    !["profile-form", "setup-form", "score-form", "join-form"].includes(form.id)
+    ![
+      "profile-form",
+      "setup-form",
+      "score-form",
+      "join-form",
+      "account-form",
+    ].includes(form.id)
   )
     return;
   e.preventDefault();
   const fd = new FormData(form),
     error = form.querySelector(".error");
   const submit = e.submitter;
+  if (form.id === "account-form") {
+    if (submit) submit.disabled = true;
+    try {
+      const mode = fd.get("mode"),
+        email = fd.get("email"),
+        password = fd.get("password");
+      if (mode === "forgot") {
+        await api("/auth/request-password-reset", "POST", {
+          email,
+          redirectTo: location.origin + "/?reset=1",
+        });
+        closeDialog();
+        notify("If that email has an account, a reset link is on its way.");
+        return;
+      }
+      if (mode === "reset") {
+        const token = new URLSearchParams(location.search).get("token");
+        if (!token) throw Error("Open the reset link from your email.");
+        await api("/auth/reset-password", "POST", {
+          newPassword: password,
+          token,
+        });
+        history.replaceState(null, "", "/");
+        openAccount("sign-in");
+        notify("Password updated. Sign in to take your seat.");
+        return;
+      }
+      await api(
+        "/auth/" + (mode === "sign-up" ? "sign-up/email" : "sign-in/email"),
+        "POST",
+        {
+          email,
+          password,
+          ...(mode === "sign-up" ? { name: fd.get("name").trim() } : {}),
+          callbackURL: location.origin + location.pathname + location.search,
+        },
+      );
+      const session = await api("/me");
+      authenticated = session.authenticated;
+      user = session.profile;
+      if (!authenticated)
+        throw Error("Check your email to verify your account, then sign in.");
+      if (!user)
+        user = (
+          await api("/profile", "PUT", {
+            name: session.displayName || fd.get("name") || me().name,
+            color: me().color,
+          })
+        ).profile;
+      const next = accountCallback;
+      accountCallback = null;
+      closeDialog();
+      render();
+      await sync();
+      if (next) await next();
+    } catch (err) {
+      error.textContent = err.message;
+    } finally {
+      if (submit) submit.disabled = false;
+    }
+    return;
+  }
+
   if (form.id === "join-form") return join(fd.get("code"));
   if (form.id === "score-form") {
     const value = Number(
@@ -1010,18 +1124,28 @@ async function boot() {
   if (migrated) notify("Your classic scorecard is ready to continue.");
   try {
     const session = await api("/me");
+    authProvider = session.authProvider || "chatgpt";
+    backendReady = session.backendReady !== false;
     authenticated = session.authenticated;
     user = session.profile;
+    sessionReady = true;
     if (user) await sync();
     render();
     const code = new URLSearchParams(location.search).get("room");
-    if (code) join(code);
+    if (
+      authProvider === "neon" &&
+      new URLSearchParams(location.search).has("token")
+    )
+      openAccount("reset");
+    else if (code) join(code);
     else if (authenticated && !user) openProfile();
   } catch (error) {
     notify("Playing locally. " + error.message);
+  } finally {
+    sessionReady = true;
   }
 }
 setInterval(() => {
   if (!busy) poll();
 }, 2000);
-boot();
+sessionBoot = boot();

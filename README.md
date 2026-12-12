@@ -44,7 +44,37 @@ Named browser fixtures are available only on localhost: `?fixture=empty`, `typic
 
 ## GitHub and Vercel
 
-Source repository: [matiasconcha11/yahtzee-scorecard](https://github.com/matiasconcha11/yahtzee-scorecard). The repository includes the complete app, original HTML, and build scripts. Current hosting uses a Cloudflare Worker, D1, and Sites authentication. Moving the full app to Vercel requires adapting the server entrypoint, database access, and identity provider; the current Worker bundle is not a Vercel server build.
+Source repository: [matiasconcha11/yahtzee-scorecard](https://github.com/matiasconcha11/yahtzee-scorecard). The Vercel project is `yahtzee-scorecard` in `matias-conchas-projects`.
+
+Vercel uses Node.js 24, a dedicated Neon Free Postgres database, and Neon Auth email/password accounts. The game engine, interface, room permissions, and scoring are shared with the Sites version. The server adapter discards client-supplied identity headers and derives the player ID from a verified session.
+
+Server-only environment variables:
+
+- `DATABASE_URL`: the dedicated Neon connection string.
+- `NEON_AUTH_BASE_URL`: the Neon Auth service URL supplied by the integration.
+- `NEON_AUTH_COOKIE_SECRET`: a random secret of at least 32 characters for signed session cookies.
+
+```sh
+vercel env pull .env.local --environment=preview
+npm run db:vercel
+npm run build:vercel
+vercel deploy --environment preview
+```
+
+The build emits `.vercel/output` with a bundled Node.js function and routes. Never commit `.env.local`, `.vercel`, generated output, or credentials. Schema migrations are explicit and idempotent; requests do not create tables. Automatic Git deployments are disabled until production promotion is approved; the GitHub connection is retained.
+
+For local testing of the actual Vercel adapter, run:
+
+```sh
+loop-kit ports run yahtzee web -- node --watch --env-file=.env.local scripts/dev-vercel.mjs --port '{port}'
+YAHTZEE_VERCEL_TEST=1 npx playwright test vercel-browser.spec.js
+```
+
+The dedicated end-to-end test uses reserved `example.invalid` addresses and completes a shared game through the real auth service and database. These are isolated QA player accounts, not user fixtures.
+
+Sites continues to use ChatGPT sign-in and D1. Its existing profiles and history remain there; they are not silently mapped onto unrelated Neon identities. Browser-local history is origin-specific. Export results from the old site before moving devices or domains.
+
+The Neon Auth SDK is pinned. Dependency overrides select patched Better Auth and Zod versions; retain the auth/session end-to-end test when updating these dependencies.
 
 ## Architecture and deployment
 
