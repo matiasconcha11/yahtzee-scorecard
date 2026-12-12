@@ -655,6 +655,7 @@ function requireProfile(fn) {
 }
 async function join(code) {
   if (!sessionReady) await sessionBoot;
+  if (holdFlight) await holdFlight;
   code = code.trim().toUpperCase();
   if (!/^[A-Z2-9]{8}$/.test(code)) {
     notify("Enter the eight-character room code.");
@@ -1208,6 +1209,7 @@ document.addEventListener("submit", async (e) => {
       return;
     }
     if (form.id === "setup-form") {
+      if (holdFlight) await holdFlight;
       const mode = fd.get("mode");
       if (fd.get("online") === "true") {
         room = await api("/rooms", "POST", { mode });

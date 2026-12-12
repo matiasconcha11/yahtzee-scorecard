@@ -524,6 +524,19 @@ test("two players sync quick keeps, releases and rerolls despite latency and con
     await expect(
       a.locator('[data-action="hold"][aria-pressed="true"]'),
     ).toHaveCount(1);
+    failHold = false;
+    await a.evaluate(() => {
+      document.querySelector('[data-action="hold"][data-index="4"]').click();
+      document.querySelector('[data-action="nav"][data-page="home"]').click();
+      document
+        .querySelector('[data-action="setup"][data-mode="virtual"]')
+        .click();
+      document.querySelector("#setup-form").requestSubmit();
+    });
+    await expect(a.locator("#dice-tray")).toHaveAttribute("aria-busy", "false");
+    await expect(
+      a.getByRole("button", { name: "Roll the dice", exact: true }),
+    ).toBeEnabled();
   } finally {
     await Promise.all(contexts.map((c) => c.close()));
   }
