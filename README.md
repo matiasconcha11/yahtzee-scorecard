@@ -44,6 +44,8 @@ Named browser fixtures are available only on localhost: `?fixture=empty`, `typic
 
 ## GitHub and Vercel
 
+Vercel app: [yahtzee-scorecard-phi.vercel.app](https://yahtzee-scorecard-phi.vercel.app).
+
 Source repository: [matiasconcha11/yahtzee-scorecard](https://github.com/matiasconcha11/yahtzee-scorecard). The Vercel project is `yahtzee-scorecard` in `matias-conchas-projects`.
 
 Vercel uses Node.js 24, a dedicated Neon Free Postgres database, and Neon Auth email/password accounts. The game engine, interface, room permissions, and scoring are shared with the Sites version. The server adapter discards client-supplied identity headers and derives the player ID from a verified session.
@@ -61,7 +63,7 @@ npm run build:vercel
 vercel deploy --environment preview
 ```
 
-The build emits `.vercel/output` with a bundled Node.js function and routes. Never commit `.env.local`, `.vercel`, generated output, or credentials. Schema migrations are explicit and idempotent; requests do not create tables. Automatic Git deployments are disabled until production promotion is approved; the GitHub connection is retained.
+The build emits `.vercel/output` with a bundled Node.js function and routes. Never commit `.env.local`, `.vercel`, generated output, or credentials. Schema migrations are explicit and idempotent; requests do not create tables. Automatic Git deployments are disabled; deploy explicitly with the Vercel CLI. The GitHub connection is retained.
 
 For local testing of the actual Vercel adapter, run:
 
@@ -96,3 +98,13 @@ The manifest supports adding the app to a home screen. It does not cache the app
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Neon agent tooling
+
+Official project-local skills live in `.agents/skills/neon`, `neon-postgres`, and `neon-auth`; `skills-lock.json` pins their upstream revision. Check with `neon skills status`. No unrelated agents or global skills were installed.
+
+`.codex/config.toml` adds the `Neon` HTTP MCP server using OAuth, pinned to the existing `withered-bird-50588244` project. It stores no API key. Open Codex in this repository and complete the first-use OAuth sign-in, or run `codex mcp login Neon` here. The repo must be trusted for its project-scoped config to load.
+
+The ignored `.neon` context links the existing project, organization, and `main` branch. It was created with `--no-env-pull`, preserving the Vercel-provided database and AWS environment variables. No `neon.ts` was created and no replacement infrastructure was provisioned.
+
+The production aliases `https://yahtzee-scorecard-phi.vercel.app` and `https://yahtzee-scorecard-matias-conchas-projects.vercel.app` are registered in Neon Auth's trusted-domain allowlist. Add exact trusted origins when introducing a new domain; do not broadly allow all Vercel projects.

@@ -8,3 +8,4 @@ playwright-report/
 
 src/assets.generated.js
 .vercel
+.neon
